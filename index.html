@@ -310,6 +310,16 @@ button.tb-t{font:inherit;color:inherit;cursor:pointer;width:100%}
 .tb-i small.late{color:var(--danger)}
 .tb-i .impt{margin:0 6px 0 0;display:inline-block}
 .tb-src{display:inline-block;font-size:10.5px;border:1px solid var(--line-strong);border-radius:999px;padding:0 7px;color:var(--muted);margin-right:6px}
+.plan-card{padding:12px;margin:12px 0 14px}
+.plan-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.plan-h strong{font:600 15px/1.2 var(--font-display)}
+.plan-h small{font-size:12px;color:var(--muted)}
+.plan-n{flex:none;width:22px;height:22px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font:700 12px/22px var(--font-display);text-align:center;margin-top:1px}
+.plan-w{display:block;font-size:12.5px;color:var(--muted);margin-top:2px;font-weight:400}
+.plan-sub{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:10px 0 4px}
+.plan-ok{color:var(--ok,#17996A);font-weight:600}
+.plan-card .tb-i{margin-bottom:4px}
+.plan-card .tb-i.dn strong{text-decoration:line-through;opacity:.6}
 .tb-more{font-size:12.5px;color:var(--muted);margin:0 0 12px}
 /* pilotage */
 .panels:not([data-view="pilotage"]) #p-pilotage{display:none}
@@ -765,6 +775,7 @@ details.pl-note[open]>summary>span{display:none}
       <h2 class="tb-date" id="tb-date"></h2>
       <div class="tb-bar"><div class="seg" id="tb-src" role="group" aria-label="Afficher"><button type="button" data-ts="" aria-pressed="true">Tout</button><button type="button" data-ts="task" aria-pressed="false">Tâches</button><button type="button" data-ts="pil" aria-pressed="false">Pilotage</button></div><div class="tb-new"><button type="button" class="mini primary" id="tb-nt">+ Tâche</button><button type="button" class="mini primary" id="tb-np">+ Pilotage</button></div></div>
       <div class="tb-tiles" id="tb-tiles"></div>
+      <div id="tb-plan"></div>
       <div id="tb-ev"></div>
       <div id="tb-cr"></div>
       <div id="tb-list"></div>
@@ -3240,6 +3251,7 @@ function tbWatch(t){
 }
 function renderTB(){
   var box=$('#tb-tiles');if(!box)return;
+  try{planRender()}catch(e){}
   var now=new Date(),td=ymd(now),src=S.tbSrc,F=S.tbF;
   var open=S.tasks.filter(function(t){return !t.done&&(!src||(src==='pil')===!!t.pil)}),act=open.filter(function(t){return !t.st});
   var late=act.filter(function(t){return groupOf(t)==='late'}),today=act.filter(function(t){return groupOf(t)==='today'}),
@@ -3277,6 +3289,134 @@ $('#p-tb').addEventListener('click',function(e){
   else if(a==='open')setView(t.pil?'pilotage':'taches',true);
 });
 $('#open-tb').addEventListener('click',function(){setView(S.tab==='tb'?'taches':'tb',true)});
+
+/* ---------- v78 : plan du jour proposé par l'IA (aucune donnée envoyée sans clic) ---------- */
+var PLAN={busy:false,error:''};
+function planGet(){var p=ls.get('plan',null);return p&&p.day===ymd(new Date())&&Array.isArray(p.items)?p:null}
+function planMailItems(){
+  var D=ls.get('courrier',null),hid=ls.get('crhide',{}),dem=ymd(addDays(1)),ord={vip:0,urgent:1,echeance:2};
+  if(!D||!Array.isArray(D.items))return [];
+  return D.items.filter(function(it){return it&&!hid[it.id]&&(it.cat==='urgent'||it.cat==='vip'||(it.cat==='echeance'&&it.echeance&&it.echeance<=dem))})
+    .sort(function(a,b){return (ord[a.cat]-ord[b.cat])||((b.date||0)-(a.date||0))}).slice(0,8);
+}
+function planTodayEvents(){
+  var now=new Date(),hid=calHide(),ds=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime(),de=ds+86400000;
+  return calAll().filter(function(e){return hid.indexOf(e.c)<0&&!e.all&&e.s.getTime()<de&&e.e.getTime()>=ds});
+}
+function planCut(x,n){return String(x==null?'':x).replace(/\s+/g,' ').trim().slice(0,n||120)}
+/* construit la demande envoyée à l'IA : titres et dates seulement, sans notes ni contenu des mails */
+function planBuild(withMail){
+  var refs={},L=[],n=0,cnt={t:0,e:0,m:0};
+  var open=S.tasks.filter(function(t){return !t.done}).sort(cmp).slice(0,60);
+  open.forEach(function(t){
+    n++;var ref='T'+n,p=[ref,planCut(t.text),t.pil?'action de Pilotage':'tâche'];
+    if(t.due){var g=groupOf(t);p.push('échéance '+t.due.replace('T',' ')+(g==='late'?' (EN RETARD)':''))}else p.push('sans échéance');
+    var i=impOf(t);if(i==='urgent'||i==='important'||i==='low')p.push('importance '+(i==='low'?'faible':i));
+    if(t.proj)p.push('projet '+planCut(t.proj,60));
+    if(t.st)p.push((t.st==='susp'?'SUSPENDUE':'EN ATTENTE')+(t.by?' ('+planCut(t.by,60)+')':'')+(t.resume?', reprise/relance '+t.resume:''));
+    if(t.req)p.push('demandeur '+planCut(t.req,60));
+    if(t.owner)p.push('porteur '+planCut(t.owner,60));
+    L.push(p.join(' | '));refs[ref]={k:'task',id:t.id,titre:planCut(t.text)};cnt.t++;
+  });
+  var E=[];planTodayEvents().forEach(function(e,k){
+    var ref='R'+(k+1);E.push(ref+' | '+hm(e.s)+'-'+hm(e.e)+' | '+planCut(e.t));refs[ref]={k:'ev',ms:e.s.getTime(),titre:planCut(e.t)};cnt.e++;
+  });
+  var M=[];if(withMail)planMailItems().forEach(function(it,k){
+    var ref='M'+(k+1);M.push(ref+' | '+(it.cat==='vip'?'expéditeur surveillé':it.cat==='urgent'?'urgent':'échéance')+' | '+planCut(it.nom,50)+' | '+planCut(it.sujet,100)+(it.echeance?' | échéance '+it.echeance:''));
+    refs[ref]={k:'mail',titre:planCut(it.sujet,100)};cnt.m++;
+  });
+  var pr='Tu aides un responsable (équipe d’accompagnement des usagers du système d’information) à décider de sa journée.\n'+todayCtx()+'\n'+
+  'Voici ses éléments, un par ligne, chacun avec une référence (T…, R…, M…).\n\nTÂCHES ET ACTIONS DE PILOTAGE OUVERTES :\n'+(L.join('\n')||'(aucune)')+
+  '\n\nRÉUNIONS DU JOUR :\n'+(E.join('\n')||'(aucune)')+(withMail?'\n\nCOURRIER PRIORITAIRE :\n'+(M.join('\n')||'(aucun)'):'')+
+  '\n\nPropose son plan du jour : 3 à 5 priorités, de la plus importante à la moins importante. Tiens compte des retards, des échéances du jour, de l’importance, des réunions (temps disponible) et des éléments en attente dont la relance est due. Pour chaque priorité, une seule phrase de justification, courte, en français. Indique aussi ce qui peut être reporté sans risque (0 à 5 éléments, une phrase chacun). N’invente aucun élément : utilise uniquement les références ci-dessus.\n'+
+  'Réponds uniquement avec un objet JSON : {"priorites":[{"ref":"T3","pourquoi":"…"}],"reporter":[{"ref":"T7","pourquoi":"…"}],"remarque":"phrase utile ou chaîne vide"}';
+  return {prompt:pr,refs:refs,cnt:cnt};
+}
+/* lecture tolérante de la réponse : JSON, JSON tronqué, ou liste numérotée en texte */
+function planParse(raw,refs){
+  var o=parseJ(raw),pri=[],rep=[],note='';
+  var clean=function(a,max){
+    var out=[];(Array.isArray(a)?a:[]).forEach(function(x){
+      if(!x||typeof x!=='object')return;
+      var r=typeof x.ref==='string'?x.ref.trim().toUpperCase():'',w=typeof x.pourquoi==='string'?planCut(x.pourquoi,240):'',ti=typeof x.titre==='string'?planCut(x.titre,120):'';
+      var m=refs[r];if(!m&&!ti)return;
+      if(m&&out.some(function(y){return y.ref===r}))return;
+      var it={ref:m?r:'',k:m?m.k:'',titre:m?m.titre:ti,why:w};
+      if(m&&m.id)it.id=m.id;if(m&&m.ms)it.ms=m.ms;out.push(it);
+    });return out.slice(0,max);
+  };
+  if(o){pri=clean(o.priorites,5);rep=clean(o.reporter,5);note=typeof o.remarque==='string'?planCut(o.remarque,300):''}
+  if(!pri.length){
+    /* JSON tronqué : on récupère les objets complets qui restent */
+    var s=String(raw),cut=s.search(/"reporter"/),head=cut>0?s.slice(0,cut):s,tail=cut>0?s.slice(cut):'';
+    var grab=function(t){var a=[];(t.match(/\{[^{}]*"ref"[^{}]*\}/g)||[]).forEach(function(x){try{a.push(JSON.parse(x))}catch(e){}});return a};
+    pri=clean(grab(head),5);if(!rep.length)rep=clean(grab(tail),5);
+  }
+  if(!pri.length){
+    /* texte libre : lignes numérotées « 1. T3 … » */
+    String(raw).split('\n').forEach(function(l){
+      var m=/^\s*(?:\d+[.)]|[-*•])\s*(?:\**(T\d+|R\d+|M\d+)\**\s*[:—–-]?\s*)?(.{6,})$/.exec(l);if(!m||pri.length>=5)return;
+      var r=m[1]&&refs[m[1]]?m[1]:'',txt=planCut(m[2].replace(/\*\*/g,''),240);
+      if(/^[{"\[]/.test(txt))return;
+      pri.push(r?{ref:r,k:refs[r].k,titre:refs[r].titre,why:txt,id:refs[r].id,ms:refs[r].ms}:{ref:'',k:'',titre:txt,why:''});
+    });
+  }
+  if(!pri.length)return null;
+  return {items:pri,later:rep,note:note};
+}
+async function planGenerate(){
+  if(PLAN.busy)return;
+  var np=needProv();
+  if(np.err){PLAN.error=np.err;planRender();return}
+  var wm=ls.get('planmail',true)!==false,b=planBuild(wm);
+  PLAN.busy=true;PLAN.error='';planRender();
+  try{
+    var raw=await callAI(np.prov,np.prov.full||np.prov.light,b.prompt);
+    if(!String(raw||'').trim())throw {empty:true};
+    var r=planParse(raw,b.refs);
+    if(!r)PLAN.error='La réponse de l’IA n’était pas exploitable. Relance la proposition.';
+    else ls.set('plan',{day:ymd(new Date()),t:Date.now(),ok:false,items:r.items,later:r.later,note:r.note,cnt:b.cnt});
+  }catch(e){PLAN.error=aiErr(e,np.prov)}
+  PLAN.busy=false;planRender();
+}
+function planRow(it,n){
+  var t=it.id?S.tasks.find(function(x){return x.id===it.id}):null,gone=it.id&&(!t||t.done),title=t?t.text:it.titre;
+  var tag=it.k==='ev'?'<span class="tb-src">Réunion</span>':it.k==='mail'?'<span class="tb-src">Courrier</span>':(t&&t.pil)?'<span class="tb-src">Pilotage</span>':'';
+  var num=n?'<span class="plan-n">'+n+'</span>':'';
+  var body='<strong>'+esc(title)+'</strong><small>'+tag+(gone?'Terminé':(t&&t.due?esc(whenLabel(t)):''))+'</small>'+(it.why?'<span class="plan-w">'+esc(it.why)+'</span>':'');
+  var open=it.k==='ev'?'<div class="b" data-cr="'+it.ms+'" data-ct="'+esc(it.titre)+'">'+body+'</div>':it.k==='mail'?'<div class="b" data-pl="mail">'+body+'</div>':it.id?'<div class="b" data-tb="open">'+body+'</div>':'<div class="b" style="cursor:default">'+body+'</div>';
+  var ck=(t&&!t.done)?'<button type="button" class="ck" data-tb="done" aria-label="Terminer"></button>':'';
+  return '<div class="tb-i'+(gone?' dn':'')+'"'+(it.id?' data-id="'+esc(it.id)+'"':'')+'>'+num+open+ck+'</div>';
+}
+function planRender(){
+  var box=$('#tb-plan');if(!box)return;
+  if(S.tbF){box.innerHTML='';return}
+  var p=planGet(),hasMail=planMailItems().length>0,h;
+  if(PLAN.busy){box.innerHTML='<div class="card plan-card"><div class="plan-h"><strong>Plan du jour</strong></div><p class="note" style="margin:0" role="status">L’IA prépare ton plan…</p></div>';return}
+  var err=PLAN.error?'<p class="note err" style="margin:8px 0 0" role="alert">'+esc(PLAN.error)+'</p>':'';
+  if(!p){
+    h='<div class="card plan-card"><div class="plan-h"><strong>Plan du jour</strong></div><div class="actions" style="padding:0"><button type="button" class="mini primary" data-pl="gen">Proposer mon plan du jour</button></div>'+
+      '<p class="hint" style="margin:8px 0 0">Au clic, l’IA reçoit uniquement les titres, dates et importances de tes tâches et actions, tes réunions du jour'+(hasMail?' et ton courrier prioritaire (expéditeur et objet)':'')+'. Rien n’est envoyé avant.</p>'+
+      (hasMail?'<label class="hint" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="plan-mail"'+(ls.get('planmail',true)!==false?' checked':'')+'> Inclure le courrier prioritaire</label>':'')+err+'</div>';
+  }else{
+    var d=new Date(p.t),lab='proposé à '+hm(d);
+    h='<div class="card plan-card"><div class="plan-h"><strong>Plan du jour</strong><small>'+(p.ok?'<span class="plan-ok">Validé</span> · ':'')+esc(lab)+'</small></div>'+
+      p.items.map(function(it,i){return planRow(it,i+1)}).join('')+
+      (p.later&&p.later.length?'<div class="plan-sub">Peut être reporté</div>'+p.later.map(function(it){return planRow(it,0)}).join(''):'')+
+      (p.note?'<p class="hint" style="margin:8px 0 0">'+esc(p.note)+'</p>':'')+
+      '<div class="actions" style="padding:0;margin-top:10px">'+(p.ok?'':'<button type="button" class="mini primary" data-pl="ok">Valider ce plan</button>')+'<button type="button" class="mini" data-pl="gen">Régénérer</button><button type="button" class="mini" data-pl="ignore">Ignorer</button></div>'+err+'</div>';
+  }
+  box.innerHTML=h;
+}
+$('#tb-plan').addEventListener('click',function(e){
+  var b=e.target.closest('[data-pl]');if(!b)return;
+  var a=b.dataset.pl;
+  if(a==='gen')planGenerate();
+  else if(a==='ok'){var p=planGet();if(p){p.ok=true;ls.set('plan',p);planRender();toast('Plan validé pour aujourd’hui')}}
+  else if(a==='ignore'){ls.set('plan',null);PLAN.error='';planRender()}
+  else if(a==='mail')setView('courrier',true);
+});
+$('#tb-plan').addEventListener('change',function(e){if(e.target.id==='plan-mail')ls.set('planmail',!!e.target.checked)});
 
 /* ---------- pilotage ---------- */
 S.pReq='';S.pImp='';S.pPrj='';S.pSheet=null;
@@ -3600,7 +3740,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v77';
+var APP_VER='v78';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
