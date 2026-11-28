@@ -319,6 +319,8 @@ button.tb-t{font:inherit;color:inherit;cursor:pointer;width:100%}
 .plan-sub{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:10px 0 4px}
 .plan-ok{color:var(--ok,#17996A);font-weight:600}
 .plan-card .tb-i{margin-bottom:4px}
+.drag>summary{cursor:pointer;display:flex;justify-content:space-between;align-items:center;list-style:none}.drag>summary::-webkit-details-marker{display:none}.drag>summary strong{font:600 15px/1.2 var(--font-display)}
+.drag-n{min-width:24px;height:24px;border-radius:12px;padding:0 7px;background:var(--danger);color:#fff;font:700 12px/24px var(--font-display);text-align:center}
 .plan-det{margin:6px 0}.plan-det summary{cursor:pointer;font-size:13.5px;padding:6px 2px;color:var(--fg)}.plan-det summary b{color:var(--accent);margin-left:4px}
 .rev-ai{font-size:14px;line-height:1.45}.rev-ai h2,.rev-ai h3,.rev-ai h4{font-size:13px;margin:8px 0 2px}.rev-ai p,.rev-ai ul{margin:4px 0}.rev-ai ul{padding-left:18px}
 .plan-card .tb-i.dn strong{text-decoration:line-through;opacity:.6}
@@ -779,6 +781,7 @@ details.pl-note[open]>summary>span{display:none}
       <div class="tb-tiles" id="tb-tiles"></div>
       <div id="tb-plan"></div>
       <div id="tb-rev"></div>
+      <div id="tb-drag"></div>
       <div id="tb-ev"></div>
       <div id="tb-cr"></div>
       <div id="tb-list"></div>
@@ -811,6 +814,7 @@ details.pl-note[open]>summary>span{display:none}
         <div class="actions" style="margin-top:10px"><button type="submit" class="mini primary">Enregistrer</button><button type="button" class="mini" id="pf-cancel">Annuler</button><button type="button" class="mini" id="pf-back" hidden>Renvoyer aux tâches</button></div>
       </form>
       <div class="pl-tiles" id="pl-tiles"></div>
+      <div id="pl-drag" style="margin-top:10px"></div>
       <details class="pl-filt" id="pl-filt"><summary>Filtres<b id="pl-fn"></b></summary>
         <div class="chips" id="pl-chips" role="group" aria-label="Demandeur"></div>
         <div class="chips" id="pl-prj" role="group" aria-label="Projet"></div>
@@ -900,6 +904,12 @@ details.pl-note[open]>summary>span{display:none}
           <p class="note" id="bk-imp-t" style="margin:0"></p>
           <div class="actions"><button type="button" class="mini primary" id="bk-merge">Fusionner avec l’existant</button><button type="button" class="mini danger" id="bk-replace">Remplacer l’existant</button><button type="button" class="mini" id="bk-cancel">Annuler</button></div>
         </div>
+      </div>
+      <div class="card editor">
+        <h2 class="h2">Alerte « ça traîne »</h2>
+        <p class="note" style="margin:0">Nombre de jours en attente ou suspendue après lequel un élément est signalé dans Aujourd’hui et Pilotage.</p>
+        <label class="fld">Nombre de jours<input type="number" id="trn-d" min="1" max="60" inputmode="numeric" value="5"></label>
+        <div class="actions" style="padding:0"><button type="button" class="mini primary" id="trn-save">Enregistrer</button></div>
       </div>
       <div class="card editor">
         <h2 class="h2">Pilotage : listes</h2>
@@ -1331,6 +1341,7 @@ function metaHtml(t){
   }
   if(t.cat)h+='<span class="tg '+esc(t.cat)+'">'+(t.cat==='pro'?'Pro':'Perso')+'</span>';
   if(t.st&&!t.done)h+='<span class="tg">'+(t.st==='susp'?'Suspendue':'En attente')+(t.resume?' → '+esc(whenLabel({due:t.resume})):'')+'</span>';
+  if(t.rep>=1&&!t.done)h+='<span class="tg" title="Date repoussée '+t.rep+' fois">⟳ '+t.rep+'</span>';
   if(t.req)h+='<span class="tg">'+esc(t.req)+'</span>';
   if(t.repeat&&repLabel(t.repeat))h+='<span class="tg">↻ '+esc(repLabel(t.repeat))+'</span>';
   var n=t.subs?t.subs.length:0;
@@ -3266,6 +3277,7 @@ function renderTB(){
   try{stTrack()}catch(e){}
   try{planRender()}catch(e){}
   try{revRender()}catch(e){}
+  try{dragRender()}catch(e){}
   var now=new Date(),td=ymd(now),src=S.tbSrc,F=S.tbF;
   var open=S.tasks.filter(function(t){return !t.done&&(!src||(src==='pil')===!!t.pil)}),act=open.filter(function(t){return !t.st});
   var late=act.filter(function(t){return groupOf(t)==='late'}),today=act.filter(function(t){return groupOf(t)==='today'}),
@@ -3545,6 +3557,48 @@ $('#tb-rev').addEventListener('click',function(e){
   else if(a==='ai')revAI();
   else if(a==='copy')copyRich(revText(revCalc()));
 });
+
+/* ---------- v80 : alerte « ça traîne » (calcul local, sans IA) ---------- */
+function dragCalc(onlyPil){
+  var N=trDays(),lim=Date.now()-N*86400000,open=S.tasks.filter(function(t){return !t.done&&(!onlyPil||t.pil)});
+  var stuck=open.filter(function(t){return t.st&&stSince(t)<lim}).sort(function(a,b){return stSince(a)-stSince(b)});
+  var rep=open.filter(function(t){return !t.st&&(t.rep||0)>=2}).sort(function(a,b){return (b.rep||0)-(a.rep||0)});
+  var noown=open.filter(function(t){return t.pil&&!t.owner&&!t.st});
+  return {N:N,stuck:stuck,rep:rep,noown:noown,n:stuck.length+rep.length+noown.length};
+}
+function dragHtml(onlyPil){
+  var c=dragCalc(onlyPil);if(!c.n)return '';
+  var row=function(t,info){return '<div class="tb-i" data-id="'+esc(t.id)+'"><div class="b" data-dr="open"><strong>'+esc(t.text)+'</strong><small class="late">'+(t.pil?'<span class="tb-src">Pilotage</span>':'')+esc(info)+'</small></div></div>'};
+  var days=function(t){var j=Math.max(1,Math.floor((Date.now()-stSince(t))/86400000));return j+' jour'+(j>1?'s':'')};
+  var sec=function(title,a,fn){return a.length?'<div class="plan-sub">'+title+' ('+a.length+')</div>'+a.slice(0,8).map(fn).join('')+(a.length>8?'<p class="tb-more">+ '+(a.length-8)+' autre'+(a.length>9?'s':'')+'</p>':''):''};
+  return '<details class="card plan-card drag"'+(S.dragOpen?' open':'')+'><summary><strong>Ça traîne</strong><span class="drag-n">'+c.n+'</span></summary>'+
+    sec('En attente ou suspendues depuis plus de '+c.N+' jours',c.stuck,function(t){return row(t,(t.st==='susp'?'Suspendue':'En attente')+(t.by?' ('+t.by+')':'')+' depuis '+days(t))})+
+    sec('Repoussées plusieurs fois',c.rep,function(t){return row(t,'Repoussée '+t.rep+' fois'+(t.due?' · '+whenLabel(t):''))})+
+    sec('Actions sans porteur',c.noown,function(t){return row(t,'Aucun porteur indiqué')})+
+    '</details>';
+}
+S.dragOpen=false;
+function dragRender(){
+  var a=$('#tb-drag'),b=$('#pl-drag');
+  if(a)a.innerHTML=S.tbF?'':dragHtml(false);
+  if(b)b.innerHTML=dragHtml(true);
+}
+['#tb-drag','#pl-drag'].forEach(function(sel){
+  var el=$(sel);if(!el)return;
+  el.addEventListener('toggle',function(e){if(e.target.classList.contains('drag'))S.dragOpen=e.target.open},true);
+  el.addEventListener('click',function(e){
+    var b=e.target.closest('[data-dr]');if(!b)return;
+    var it=b.closest('[data-id]'),t=it&&S.tasks.find(function(x){return x.id===it.dataset.id});if(t)setView(t.pil?'pilotage':'taches',true);
+  });
+});
+/* réglage : nombre de jours avant qu'un élément « traîne » */
+function trSetRender(){var i=$('#trn-d');if(i&&document.activeElement!==i)i.value=trDays()}
+$('#trn-save').addEventListener('click',function(){
+  var n=parseInt($('#trn-d').value,10);
+  if(!(n>=1&&n<=60)){toast('Choisis un nombre de jours entre 1 et 60.');return}
+  ls.set('trainedays',n);toast('Réglage enregistré : '+n+' jours');dragRender();revRender();
+});
+trSetRender();
 
 /* ---------- pilotage ---------- */
 S.pReq='';S.pImp='';S.pPrj='';S.pSheet=null;
@@ -3869,7 +3923,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v79';
+var APP_VER='v80';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
