@@ -319,6 +319,8 @@ button.tb-t{font:inherit;color:inherit;cursor:pointer;width:100%}
 .plan-sub{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:10px 0 4px}
 .plan-ok{color:var(--ok,#17996A);font-weight:600}
 .plan-card .tb-i{margin-bottom:4px}
+.plan-det{margin:6px 0}.plan-det summary{cursor:pointer;font-size:13.5px;padding:6px 2px;color:var(--fg)}.plan-det summary b{color:var(--accent);margin-left:4px}
+.rev-ai{font-size:14px;line-height:1.45}.rev-ai h2,.rev-ai h3,.rev-ai h4{font-size:13px;margin:8px 0 2px}.rev-ai p,.rev-ai ul{margin:4px 0}.rev-ai ul{padding-left:18px}
 .plan-card .tb-i.dn strong{text-decoration:line-through;opacity:.6}
 .tb-more{font-size:12.5px;color:var(--muted);margin:0 0 12px}
 /* pilotage */
@@ -776,6 +778,7 @@ details.pl-note[open]>summary>span{display:none}
       <div class="tb-bar"><div class="seg" id="tb-src" role="group" aria-label="Afficher"><button type="button" data-ts="" aria-pressed="true">Tout</button><button type="button" data-ts="task" aria-pressed="false">Tâches</button><button type="button" data-ts="pil" aria-pressed="false">Pilotage</button></div><div class="tb-new"><button type="button" class="mini primary" id="tb-nt">+ Tâche</button><button type="button" class="mini primary" id="tb-np">+ Pilotage</button></div></div>
       <div class="tb-tiles" id="tb-tiles"></div>
       <div id="tb-plan"></div>
+      <div id="tb-rev"></div>
       <div id="tb-ev"></div>
       <div id="tb-cr"></div>
       <div id="tb-list"></div>
@@ -794,7 +797,7 @@ details.pl-note[open]>summary>span{display:none}
       <div id="pj-body"></div>
     </section>
     <section class="panel" id="p-pilotage" aria-label="Pilotage">
-      <div class="pl-top"><div class="seg" id="pl-seg" role="group" aria-label="Affichage de Pilotage"><button type="button" data-pv="list" aria-pressed="true">Liste</button><button type="button" data-pv="board" aria-pressed="false">Tableau</button></div><button type="button" class="mini primary" id="pl-new">+ Action</button></div>
+      <div class="pl-top"><div class="seg" id="pl-seg" role="group" aria-label="Affichage de Pilotage"><button type="button" data-pv="list" aria-pressed="true">Liste</button><button type="button" data-pv="board" aria-pressed="false">Tableau</button></div><span style="display:flex;gap:6px"><button type="button" class="mini" id="pl-rev">Revue</button><button type="button" class="mini primary" id="pl-new">+ Action</button></span></div>
       <form class="card" id="pl-form" hidden autocomplete="off" style="padding:12px;margin-bottom:12px">
         <strong id="pl-ft" style="display:block;margin-bottom:8px">Nouvelle action</strong>
         <label class="fld">Action<input id="pf-text" maxlength="200" placeholder="Ce qui est demandé"></label>
@@ -1204,6 +1207,15 @@ function enqueue(op){
   queue=queue.filter(function(q){return q.id!==op.id});
   queue.push(op);ls.set('queue',queue);scheduleSync();
 }
+/* suivi additif : nombre de reports de date (rep, repAt) et début d'une mise en attente (stAt) */
+function trackPatch(o,p){
+  var x=null;
+  if(p&&typeof p==='object'){
+    if('st' in p&&(p.st||'')!==(o.st||'')){x=x||{};x.stAt=p.st?Date.now():null}
+    if(!o.done&&'due' in p&&o.due&&p.due&&String(p.due).slice(0,10)>String(o.due).slice(0,10)){x=x||{};x.rep=(o.rep||0)+1;x.repAt=Date.now()}
+  }
+  return x?Object.assign({},p,x):p;
+}
 var store={
   add:function(t){
     var o=Object.assign({id:newId()},t);S.tasks.push(o);persistLocal();renderTasks();
@@ -1216,7 +1228,7 @@ var store={
   patch:function(id,p){
     var kind='task',o=S.tasks.find(function(x){return x.id===id});
     if(!o){o=S.styles.find(function(x){return x.id===id});kind='style'}
-    if(o){Object.assign(o,p);persistLocal();renderTasks();renderStyles();enqueue({op:'up',id:id,kind:kind,data:dataOf(o)})}
+    if(o){if(kind==='task')p=trackPatch(o,p);Object.assign(o,p);persistLocal();renderTasks();renderStyles();enqueue({op:'up',id:id,kind:kind,data:dataOf(o)})}
     return Promise.resolve();
   },
   del:function(id){
@@ -3251,7 +3263,9 @@ function tbWatch(t){
 }
 function renderTB(){
   var box=$('#tb-tiles');if(!box)return;
+  try{stTrack()}catch(e){}
   try{planRender()}catch(e){}
+  try{revRender()}catch(e){}
   var now=new Date(),td=ymd(now),src=S.tbSrc,F=S.tbF;
   var open=S.tasks.filter(function(t){return !t.done&&(!src||(src==='pil')===!!t.pil)}),act=open.filter(function(t){return !t.st});
   var late=act.filter(function(t){return groupOf(t)==='late'}),today=act.filter(function(t){return groupOf(t)==='today'}),
@@ -3417,6 +3431,120 @@ $('#tb-plan').addEventListener('click',function(e){
   else if(a==='mail')setView('courrier',true);
 });
 $('#tb-plan').addEventListener('change',function(e){if(e.target.id==='plan-mail')ls.set('planmail',!!e.target.checked)});
+
+/* ---------- v79 : suivi discret des reports et des mises en attente (champs optionnels ajoutés) ---------- */
+function trDays(){var n=+ls.get('trainedays',5);return n>=1&&n<=60?Math.round(n):5}
+/* depuis quand une tâche est en attente / suspendue : stAt si connu, sinon première observation locale */
+function stSince(t){
+  if(t.stAt)return t.stAt;
+  var m=ls.get('stseen',{});return m[t.id]&&m[t.id].st===t.st?m[t.id].t:Date.now();
+}
+function stTrack(){
+  var m=ls.get('stseen',{}),ch=false,live={};
+  S.tasks.forEach(function(t){
+    if(t.done||!t.st)return;live[t.id]=1;
+    if(t.stAt){if(m[t.id]){delete m[t.id];ch=true}return}
+    if(!m[t.id]||m[t.id].st!==t.st){m[t.id]={st:t.st,t:Date.now()};ch=true}
+  });
+  Object.keys(m).forEach(function(k){if(!live[k]){delete m[k];ch=true}});
+  if(ch)ls.set('stseen',m);
+}
+/* ---------- v79 : revue de la semaine (chiffres calculés par le code) ---------- */
+var REV={open:false,busy:false,error:''};
+function revRange(){
+  var n=new Date(),dow=(n.getDay()+6)%7,s=new Date(n.getFullYear(),n.getMonth(),n.getDate()-dow-(dow===0?7:0)),e=new Date(s.getFullYear(),s.getMonth(),s.getDate()+7);
+  return {s:s.getTime(),e:e.getTime(),sd:s,ed:new Date(Math.min(Date.now(),e.getTime()-1)),prev:dow===0};
+}
+function revCalc(){
+  var R=revRange(),N=trDays(),lim=Date.now()-N*86400000;
+  var done=S.tasks.filter(function(t){return t.done&&t.doneAt>=R.s&&t.doneAt<R.e}).sort(function(a,b){return a.doneAt-b.doneAt});
+  var open=S.tasks.filter(function(t){return !t.done});
+  var rep=open.filter(function(t){return t.repAt>=R.s&&t.repAt<R.e});
+  var late=open.filter(function(t){return !t.st&&groupOf(t)==='late'});
+  var wait=open.filter(function(t){return t.st==='wait'}),susp=open.filter(function(t){return t.st==='susp'});
+  var stuck=wait.concat(susp).filter(function(t){return stSince(t)<lim});
+  return {R:R,N:N,done:done,rep:rep,late:late,wait:wait,susp:susp,stuck:stuck};
+}
+function revPeriod(R){
+  var f=function(d){return d.toLocaleDateString('fr-FR',{day:'numeric',month:'long'})};
+  return 'du '+f(R.sd)+' au '+f(R.ed);
+}
+function revTitle(R){return R.prev?'Semaine écoulée':(new Date().getDay()===5||new Date().getDay()===6||new Date().getDay()===0)?'Bilan de la semaine':'Revue de la semaine'}
+function revList(a,max){
+  max=max||12;var o=a.slice(0,max).map(function(t){return '- '+planCut(t.text,140)+(t.pil?' (Pilotage)':'')+(t.by&&t.st?' — '+(t.st==='susp'?'suspendue par ':'en attente de ')+planCut(t.by,60):'')});
+  if(a.length>max)o.push('- … et '+(a.length-max)+' autre'+(a.length-max>1?'s':''));return o.join('\n');
+}
+function revText(c){
+  var ai=ls.get('revai',null),h=[];
+  h.push('# '+revTitle(c.R)+' — '+revPeriod(c.R));
+  h.push('## Chiffres');
+  h.push('- Terminées : '+c.done.length);
+  h.push('- Reportées (nouvelle échéance plus tardive) : '+c.rep.length);
+  h.push('- En retard : '+c.late.length);
+  h.push('- En attente : '+c.wait.length+' · Suspendues : '+c.susp.length);
+  h.push('- Bloquées depuis plus de '+c.N+' jours : '+c.stuck.length);
+  var sec=function(t,a){if(a.length){h.push('## '+t);h.push(revList(a))}};
+  sec('Terminées',c.done);sec('Reportées',c.rep);sec('En retard',c.late);sec('Bloquées depuis longtemps',c.stuck);
+  if(ai&&ai.s===c.R.s&&ai.text){h.push('## Synthèse');h.push(ai.text)}
+  return h.join('\n');
+}
+function revSec(title,a,cls){
+  if(!a.length)return '';
+  return '<details class="plan-det"><summary>'+title+' <b>'+a.length+'</b></summary>'+a.slice(0,15).map(function(t){return '<div class="tb-i" data-id="'+esc(t.id)+'"><div class="b" data-tb="open"><strong>'+esc(t.text)+'</strong><small'+(cls?' class="'+cls+'"':'')+'>'+(t.pil?'<span class="tb-src">Pilotage</span>':'')+(t.st&&t.by?(t.st==='susp'?'Suspendue par ':'En attente de ')+esc(t.by):(t.due?esc(whenLabel(t)):''))+'</small></div></div>'}).join('')+(a.length>15?'<p class="tb-more">+ '+(a.length-15)+' autre'+(a.length>16?'s':'')+'</p>':'')+'</details>';
+}
+function revRender(){
+  var box=$('#tb-rev');if(!box)return;
+  if(S.tbF){box.innerHTML='';return}
+  if(!REV.open){box.innerHTML='<div class="actions" style="padding:0;margin:0 0 12px"><button type="button" class="mini" data-rv="open">Revue de la semaine</button></div>';return}
+  var c=revCalc(),ai=ls.get('revai',null),aiOk=ai&&ai.s===c.R.s&&ai.text;
+  var tile=function(n,l,k){return '<div class="tb-t '+k+(n?'':' zero')+'"><b>'+n+'</b><span>'+l+'</span></div>'};
+  var err=REV.error?'<p class="note err" style="margin:8px 0 0" role="alert">'+esc(REV.error)+'</p>':'';
+  box.innerHTML='<div class="card plan-card"><div class="plan-h"><strong>'+esc(revTitle(c.R))+'</strong><small>'+esc(revPeriod(c.R))+'</small></div>'+
+    '<div class="tb-tiles">'+tile(c.done.length,'Terminées','rel')+tile(c.rep.length,'Reportées','')+tile(c.late.length,'En retard','late')+tile(c.wait.length+c.susp.length,'En attente','sus')+tile(c.stuck.length,'Bloquées','urg')+'</div>'+
+    '<p class="hint" style="margin:6px 0 8px">Bloquée = en attente ou suspendue depuis plus de '+c.N+' jours. Le suivi des reports a commencé avec la version v79 : les reports plus anciens ne sont pas comptés.</p>'+
+    revSec('Terminées cette semaine',c.done)+revSec('Reportées cette semaine',c.rep)+revSec('En retard',c.late,'late')+revSec('Bloquées depuis longtemps',c.stuck)+
+    (aiOk?'<div class="plan-sub">Synthèse de l’IA</div><div class="rev-ai">'+mdHtml(ai.text)+'</div>':'')+
+    '<div class="actions" style="padding:0;margin-top:10px"><button type="button" class="mini primary" data-rv="ai"'+(REV.busy?' disabled':'')+'>'+(REV.busy?'L’IA rédige…':(aiOk?'Refaire la synthèse IA':'Synthèse par l’IA'))+'</button><button type="button" class="mini" data-rv="copy">Copier</button><button type="button" class="mini" data-rv="close">Fermer</button></div>'+
+    '<p class="hint" style="margin:8px 0 0">La synthèse IA est facultative : elle reçoit uniquement les titres des éléments et les chiffres ci-dessus, au clic.</p>'+err+'</div>';
+}
+async function revAI(){
+  if(REV.busy)return;
+  var np=needProv();if(np.err){REV.error=np.err;revRender();return}
+  var c=revCalc(),L=function(t,a){return t+' ('+a.length+') :\n'+(a.length?a.slice(0,25).map(function(x){return '- '+planCut(x.text,120)+(x.pil?' [Pilotage]':'')+(x.st&&x.by?' ('+planCut(x.by,50)+')':'')}).join('\n'):'- aucune')};
+  var pr='Tu aides un responsable (équipe d’accompagnement des usagers du système d’information) à faire le bilan de sa semaine et à préparer la suivante.\n'+todayCtx()+'\nPériode : '+revPeriod(c.R)+'.\n'+
+   'Les chiffres suivants sont EXACTS, calculés par l’application : ne les recalcule pas et ne les contredis pas. Seuls les titres sont fournis.\n\n'+
+   L('Terminées',c.done)+'\n\n'+L('Reportées',c.rep)+'\n\n'+L('En retard',c.late)+'\n\n'+L('En attente',c.wait)+'\n\n'+L('Suspendues',c.susp)+'\n\n'+L('Bloquées depuis plus de '+c.N+' jours',c.stuck)+
+   '\n\nRédige une synthèse courte en français : 1 ou 2 phrases de bilan, les 2 ou 3 points d’attention, puis 3 pistes concrètes pour bien démarrer la semaine suivante. N’invente aucun élément.\n'+
+   'Réponds uniquement avec un objet JSON : {"bilan":"…","attention":["…"],"suite":["…"]}';
+  REV.busy=true;REV.error='';revRender();
+  try{
+    var raw=await callAI(np.prov,np.prov.full||np.prov.light,pr);
+    var o=parseJ(raw),txt='';
+    var arr=function(a){return (Array.isArray(a)?a:[]).filter(function(x){return typeof x==='string'&&x.trim()}).slice(0,6).map(function(x){return '- '+planCut(x,260)})};
+    if(o&&(typeof o.bilan==='string'||o.attention||o.suite)){
+      txt=(typeof o.bilan==='string'&&o.bilan.trim()?planCut(o.bilan,500)+'\n\n':'')+(arr(o.attention).length?'### Points d’attention\n'+arr(o.attention).join('\n')+'\n\n':'')+(arr(o.suite).length?'### Pour la semaine suivante\n'+arr(o.suite).join('\n'):'');
+    }else{
+      var t=String(raw==null?'':raw).trim().replace(/^```\w*\s*/,'').replace(/```\s*$/,'').trim();
+      /* réponse en texte libre : on la garde seulement si elle ne ressemble pas à du JSON */
+      if(t&&!/^[\[{]/.test(t)&&!/"(bilan|attention|suite)"\s*:/.test(t))txt=t.slice(0,2000);
+      else{
+        /* JSON tronqué : on récupère le bilan s'il est complet */
+        var m=/"bilan"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(String(raw));if(m){try{txt=planCut(JSON.parse('"'+m[1]+'"'),500)}catch(e){}}
+      }
+    }
+    txt=txt.trim();
+    if(!txt)REV.error='La réponse de l’IA n’était pas exploitable. Relance la synthèse.';
+    else ls.set('revai',{s:c.R.s,t:Date.now(),text:txt});
+  }catch(e){REV.error=aiErr(e,np.prov)}
+  REV.busy=false;revRender();
+}
+$('#tb-rev').addEventListener('click',function(e){
+  var b=e.target.closest('[data-rv]');if(!b)return;var a=b.dataset.rv;
+  if(a==='open'){REV.open=true;REV.error='';revRender()}
+  else if(a==='close'){REV.open=false;revRender()}
+  else if(a==='ai')revAI();
+  else if(a==='copy')copyRich(revText(revCalc()));
+});
 
 /* ---------- pilotage ---------- */
 S.pReq='';S.pImp='';S.pPrj='';S.pSheet=null;
@@ -3638,6 +3766,7 @@ $('#pl-form').addEventListener('submit',function(e){
   if(t){guard(store.patch(t.id,p));toast('Action modifiée')}
   else{guard(store.add(Object.assign({done:false,star:false,imp:'',remind:null,cat:'',subs:[],repeat:'',created:Date.now()},p)));toast('Action ajoutée à Pilotage')}
 });
+$('#pl-rev').addEventListener('click',function(){REV.open=true;REV.error='';setView('tb',true);revRender()});
 $('#open-pilot').addEventListener('click',function(){setView(S.tab==='pilotage'?'taches':'pilotage',true)});
 
 
@@ -3740,7 +3869,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v78';
+var APP_VER='v79';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
