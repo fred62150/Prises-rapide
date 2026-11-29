@@ -582,6 +582,7 @@ details.pl-note[open]>summary>span{display:none}
     <div class="hr">
       <div class="cr-chip" id="cr-chip" hidden><button type="button" class="m" id="cr-chip-m" aria-label="Mails à traiter" title="Voir les mails"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><b>0</b></button><button type="button" class="m" id="cr-chip-c" aria-label="Messages Mattermost à traiter" title="Voir Mattermost"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><b>0</b></button></div>
       <button type="button" class="pill" id="sync" data-s="off"><i></i><span id="sync-t">Sur l’appareil</span></button>
+      <button type="button" class="gear" id="open-search" aria-label="Rechercher partout" title="Rechercher (Ctrl+K ou ⌘K)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
       <button type="button" class="gear" id="open-tb" aria-label="Tableau de bord" title="Tableau de bord"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></button>
       <button type="button" class="gear" id="open-pilot" aria-label="Pilotage" title="Pilotage"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="13" rx="1"/></svg></button>
       <button type="button" class="gear" id="open-trips" aria-label="Trajets" title="Trajets"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></svg></button>
@@ -1143,6 +1144,17 @@ button.cr-d{font:inherit;color:inherit;cursor:pointer;text-align:center;padding:
 .mtp-h{display:flex;flex-direction:column;gap:2px}
 #mt-prev{padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2)}
 .mtp-r[aria-pressed="true"] span{text-decoration:line-through;opacity:.7}
+.gs{position:fixed;inset:0;z-index:90;display:flex;align-items:flex-start;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 10px 10px;background:rgba(8,12,20,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.gs-c{width:100%;max-width:660px;max-height:calc(100vh - 30px);max-height:calc(100dvh - 30px);margin-top:4vh;display:flex;flex-direction:column;border-radius:20px;border:1px solid var(--glass-edge,var(--line));background:var(--surface);box-shadow:0 20px 60px rgba(0,0,0,.4);overflow:hidden}
+.gs-top{display:flex;gap:8px;align-items:center;padding:12px;border-bottom:1px solid var(--line)}
+.gs-top input{flex:1;min-width:0;font:inherit;font-size:16px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);color:var(--fg)}
+.gs-res{overflow:auto;padding:8px 8px 12px;-webkit-overflow-scrolling:touch}
+.gs-h{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:10px 6px 4px}.gs-h span{opacity:.7}
+.gs-i{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;font:inherit;color:var(--fg);background:none;border:0;border-radius:12px;padding:8px 10px;cursor:pointer}
+.gs-i b{font-weight:600;font-size:14.5px;overflow-wrap:anywhere}.gs-i small{color:var(--muted);font-size:12.5px;overflow-wrap:anywhere}
+.gs-i:hover,.gs-i:focus{background:var(--accent-soft);outline:none}.gs-i.done b{text-decoration:line-through;opacity:.7}
+.gs-flash{animation:gsf 2s ease-out}@keyframes gsf{0%,40%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 3px transparent}}
+@media (max-width:620px){#open-search{width:34px;height:34px}}
 .tgb{font:inherit;cursor:pointer;color:var(--accent)}
 .snap-c{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:14px}
 </style>
@@ -4046,7 +4058,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v86';
+var APP_VER='v87';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
@@ -4774,6 +4786,102 @@ function mtLinkClick(e){
 $('#mt-prev').addEventListener('click',mtLinkClick);$('#mt-own').addEventListener('click',mtLinkClick);
 $('#mtform').addEventListener('input',function(e){if(e.target.id==='mt-title'||e.target.id==='mt-date')mtLinkRender()});
 $('#mt-cal').addEventListener('change',function(){mtLinkRender()});
+/* ==== E : recherche globale (Ctrl/Cmd+K ou loupe) : tâches, actions de Pilotage, mémos, réunions, projets, courrier local ==== */
+var GS={q:'',sel:-1,items:[],last:null};
+function gsTerms(q){return placeN(q).split(' ').filter(Boolean)}
+function gsHit(hay,terms){var h=placeN(hay);return terms.every(function(t){return h.indexOf(t)>=0})}
+function gsSnip(txt,terms){
+  var s=String(txt||'').replace(/\s+/g,' ').trim();if(!s)return '';
+  var n=placeN(s),i=-1,k;for(k=0;k<terms.length&&i<0;k++)i=s.toLowerCase().indexOf(terms[k]);
+  if(i<0)i=0;var a=Math.max(0,i-30);return (a>0?'… ':'')+s.slice(a,a+110)+(s.length>a+110?' …':'');
+}
+function gsCollect(q){
+  var terms=gsTerms(q),G=[];if(!terms.length)return G;
+  var tk=[],pl=[];
+  S.tasks.forEach(function(t){
+    var hay=[t.text,t.notes,t.req,t.owner,t.by,t.proj,t.mail&&t.mail.j,(t.subs||[]).map(function(s){return s.t}).join(' ')].join(' ');
+    if(!gsHit(hay,terms))return;
+    var meta=[];if(t.done)meta.push('terminée');else if(t.st)meta.push(t.st==='susp'?'suspendue':'en attente');if(t.due)meta.push(whenLabel(t));if(t.req)meta.push(t.req);
+    var it={k:t.pil?'pil':'task',id:t.id,t:t.text,s:meta.join(' · '),d:!!t.done};
+    (t.pil?pl:tk).push(it);
+  });
+  var srt=function(a,b){return (a.d?1:0)-(b.d?1:0)};
+  tk.sort(srt);pl.sort(srt);
+  G.push({k:'task',lab:'Tâches',a:tk});G.push({k:'pil',lab:'Actions de Pilotage',a:pl});
+  G.push({k:'memo',lab:'Mémos',a:memos().filter(function(m){return !m.archived&&gsHit(m.text,terms)}).map(function(m){var t=String(m.text||'').replace(/\s+/g,' ').trim();return {k:'memo',id:m.id,t:t.slice(0,110)+(t.length>110?'…':''),s:M_LBL[m.type||'info']||'Info'}})});
+  G.push({k:'meet',lab:'Réunions et comptes rendus',a:meets().filter(function(m){return gsHit([m.title,m.notes,m.report,m.people].join(' '),terms)}).sort(function(a,b){return (b.date||'').localeCompare(a.date||'')}).map(function(m){
+    var inRep=!gsHit([m.title].join(' '),terms)&&(gsHit(m.report||'',terms)?'compte rendu : '+gsSnip(m.report,terms):gsHit(m.notes||'',terms)?'notes : '+gsSnip(m.notes,terms):'');
+    return {k:'meet',id:m.id,t:m.title||'Réunion',s:(m.date||'')+(inRep?' · '+inRep:(m.report?' · compte rendu rédigé':''))}})});
+  G.push({k:'proj',lab:'Projets',a:plProjects().filter(function(n){return gsHit(n,terms)}).map(function(n){return {k:'proj',id:n,t:n,s:'Projet'}})});
+  var D=ls.get('courrier',null),hid=ls.get('crhide',{});
+  G.push({k:'mail',lab:'Courrier (données locales)',a:(D&&Array.isArray(D.items)?D.items:[]).filter(function(it){return it&&!hid[it.id]&&gsHit([it.nom,it.sujet,it.adresse,it.raison].join(' '),terms)}).slice(0,40).map(function(it){return {k:'mail',id:it.id,t:it.sujet||'(sans objet)',s:(it.src==='mm'?'Mattermost':'Mail')+' · '+(it.nom||'')}})});
+  var hc=calHide();
+  G.push({k:'ev',lab:'Réunions de l’agenda',a:calAll().filter(function(e){return hc.indexOf(e.c)<0&&gsHit([e.t,e.l].join(' '),terms)}).slice(0,20).map(function(e){return {k:'ev',id:String(e.s.getTime()),t:e.t,s:e.s.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})+' '+hm(e.s)}})});
+  return G.filter(function(g){return g.a.length});
+}
+function gsRender(){
+  var box=$('#gs-res');if(!box)return;
+  var q=GS.q.trim();GS.items=[];GS.sel=-1;
+  if(!q){box.innerHTML='<p class="note" style="margin:8px 4px">Tape un mot : tâches, actions de Pilotage, mémos, réunions (titre, notes, compte rendu), projets, courrier. Les accents et les majuscules sont ignorés.</p>';return}
+  var G=gsCollect(q),n=0;
+  if(!G.length){box.innerHTML='<p class="note" style="margin:8px 4px">Aucun résultat. Essaie un autre mot.</p>';return}
+  box.innerHTML=G.map(function(g){
+    var max=g.more?g.a.length:8,shown=g.a.slice(0,max);
+    return '<div class="gs-g"><div class="gs-h">'+g.lab+' <span>'+g.a.length+'</span></div>'+shown.map(function(it){var i=GS.items.push(it)-1;return '<button type="button" class="gs-i'+(it.d?' done':'')+'" data-gsi="'+i+'"><b>'+esc(it.t)+'</b>'+(it.s?'<small>'+esc(it.s)+'</small>':'')+'</button>'}).join('')+(g.a.length>max?'<div class="note" style="margin:2px 6px">+ '+(g.a.length-max)+' autres : précise ta recherche.</div>':'')+'</div>';
+  }).join('');
+}
+function gsOpen(){
+  var p=$('#gs');GS.last=document.activeElement;p.hidden=false;
+  var i=$('#gs-q');i.value=GS.q;gsRender();setTimeout(function(){i.focus();i.select()},30);
+}
+function gsClose(){var p=$('#gs');if(p.hidden)return;p.hidden=true;try{if(GS.last&&GS.last.focus)GS.last.focus()}catch(e){}}
+function gsFlash(el){if(!el)return;try{el.scrollIntoView({block:'center',behavior:'smooth'})}catch(e){}el.classList.add('gs-flash');setTimeout(function(){el.classList.remove('gs-flash')},2200)}
+function gsGo(it){
+  var q=GS.q.trim();gsClose();
+  if(it.k==='task'){
+    var t=S.tasks.find(function(x){return x.id===it.id});if(!t)return;
+    setView('taches',true);S.gq='';var g=$('#gq');if(g)g.value='';
+    S.dayView=false;S.weekView=false;S.catF='';if(t.done)S.showDone=true;S.open=t.id;renderViewbar();renderTasks();
+    setTimeout(function(){gsFlash(document.querySelector('#list li.task[data-id="'+it.id+'"]'))},60);
+  }else if(it.k==='pil'){
+    var p=S.tasks.find(function(x){return x.id===it.id});if(!p)return;
+    setView('pilotage',true);S.pReq='';S.pImp='';S.pPrj='';S.pMore[it.id]=true;renderPilot();
+    setTimeout(function(){gsFlash(document.querySelector('#pl-list [data-card="'+it.id+'"]'))},60);
+  }else if(it.k==='memo'){
+    M.q=q;if($('#m-q'))$('#m-q').value=q;M.type='';M.cat='';M.arch=false;setView('carnet',true);setCSec('memos');renderMemos();
+  }else if(it.k==='meet'){
+    var m=meets().find(function(x){return x.id===it.id});if(!m)return;
+    setView('carnet',true);setCSec('meets');MT.id=m.id;MT.error='';MT.open=null;mtFill(m);renderMtResult();renderMtList();
+  }else if(it.k==='proj'){
+    setView('projets',true);S.pjOpen=it.id;S.pjDel=false;renderProjets();
+  }else if(it.k==='mail'){
+    var D=ls.get('courrier',null),c=D&&D.items&&D.items.find(function(x){return x.id===it.id});if(!c)return;
+    CR.cat='';CR.day='';CR.tag='';CR.q=String(c.sujet||'').slice(0,50);setView(c.src==='mm'?'mm':'mails',true);var qi=$('#cr-q');if(qi)qi.value=CR.q;renderCourrier();
+  }else if(it.k==='ev'){
+    var ev=calAll().find(function(x){return String(x.s.getTime())===it.id&&x.t===it.t});if(ev)openMeetFromEvent(ev);
+  }
+}
+(function(){
+  var p=document.createElement('div');p.id='gs';p.className='gs';p.hidden=true;
+  p.innerHTML='<div class="gs-c" role="dialog" aria-modal="true" aria-label="Recherche"><div class="gs-top"><input id="gs-q" type="search" placeholder="Rechercher partout…" aria-label="Rechercher partout" autocomplete="off" enterkeyhint="search"><button type="button" class="mini" id="gs-x">Fermer</button></div><div id="gs-res" class="gs-res"></div></div>';
+  document.body.appendChild(p);
+  p.addEventListener('click',function(e){
+    if(e.target===p||e.target.id==='gs-x'){gsClose();return}
+    var b=e.target.closest('[data-gsi]');if(b){var it=GS.items[+b.dataset.gsi];if(it)gsGo(it)}
+  });
+  $('#gs-q').addEventListener('input',function(){GS.q=this.value;gsRender()});
+  p.addEventListener('keydown',function(e){
+    var bs=Array.prototype.slice.call(p.querySelectorAll('.gs-i')),k=bs.indexOf(document.activeElement);
+    if(e.key==='ArrowDown'){e.preventDefault();(bs[k+1]||bs[0]||$('#gs-q')).focus()}
+    else if(e.key==='ArrowUp'){e.preventDefault();if(k<=0)$('#gs-q').focus();else bs[k-1].focus()}
+    else if(e.key==='Enter'&&document.activeElement===$('#gs-q')){e.preventDefault();if(bs[0])bs[0].click()}
+  });
+  document.addEventListener('keydown',function(e){
+    if((e.metaKey||e.ctrlKey)&&!e.altKey&&String(e.key).toLowerCase()==='k'){e.preventDefault();if($('#gs').hidden)gsOpen();else gsClose()}
+    else if(e.key==='Escape'&&!$('#gs').hidden){e.preventDefault();gsClose()}
+  });
+  $('#open-search').addEventListener('click',function(){gsOpen()});
+})();
 mtFill(null);renderComposer();renderEditor();renderSync();renderTasks();renderStyles();renderProv();renderSb();renderPush();pushRefresh();renderCap();renderCal();renderMemos();setCSec(ls.get('csec','memos'),true);nlRender();renderExtract();setMode(X.mode,true);
 checkReminders();renderBk();
 if(CFGJOIN){setView('reglages',true);renderSb();toast('Adresse et clé reprises. Saisis ton mot de passe, puis « Se connecter ».',6000)}
