@@ -901,10 +901,12 @@ details.pl-note[open]>summary>span{display:none}
         <div class="seg" id="theme-seg" role="group" aria-label="Thème"><button type="button" data-th="dark" aria-pressed="true">Sombre</button><button type="button" data-th="light" aria-pressed="false">Clair</button><button type="button" data-th="auto" aria-pressed="false">Auto</button></div>
       </div>
       <div class="card editor" id="bk-card">
-        <h2 class="h2">Sauvegarde</h2>
+        <h2 class="h2">Sauvegardes</h2>
+        <p class="note" style="margin:0">Une copie automatique de tes données est gardée sur cet appareil chaque jour (les 14 dernières). Elle ne contient jamais tes clés ni tes identifiants.</p>
+        <div id="snap-list"></div>
         <p class="note" id="bk-state" style="margin:0"></p>
         <p class="glassnote">Le fichier contient tes tâches, styles, modèles, trajets, distances mémorisées et historique. Jamais tes clés d’API ni tes identifiants. Range-le dans iCloud Drive.</p>
-        <div class="actions"><button type="button" class="mini primary" id="bk-export">Exporter une sauvegarde</button><button type="button" class="mini" id="bk-import">Importer un fichier</button></div>
+        <div class="actions"><button type="button" class="mini primary" id="bk-export">Télécharger une sauvegarde (.json)</button><button type="button" class="mini" id="bk-import">Importer un fichier</button></div>
         <input type="file" id="bk-file" accept="application/json,.json" hidden>
         <div id="bk-imp" hidden style="display:flex;flex-direction:column;gap:8px">
           <p class="note" id="bk-imp-t" style="margin:0"></p>
@@ -1122,6 +1124,13 @@ button.cr-d{font:inherit;color:inherit;cursor:pointer;text-align:center;padding:
 .cr-i[data-cat="vip"]{--c:var(--c-vip)}.cr-i[data-cat="urgent"]{--c:var(--c-urgent)}.cr-i[data-cat="echeance"]{--c:var(--c-echeance)}.cr-i[data-cat="traiter"]{--c:var(--c-traiter)}.cr-i[data-cat="sansrep"]{--c:var(--c-sansrep)}.cr-i[data-cat="info"]{--c:var(--c-info)}.cr-i[data-cat="rech"]{--c:var(--c-rech)}.cr-t[data-cat="info"]{--c:var(--c-info)}.cr-bar i[data-cat="info"]{--c:var(--c-info)}
 .cr-t[data-cat="vip"]{--c:var(--c-vip)}.cr-t[data-cat="urgent"]{--c:var(--c-urgent)}.cr-t[data-cat="echeance"]{--c:var(--c-echeance)}.cr-t[data-cat="traiter"]{--c:var(--c-traiter)}.cr-t[data-cat="sansrep"]{--c:var(--c-sansrep)}
 .cr-bar i[data-cat="vip"]{--c:var(--c-vip)}.cr-bar i[data-cat="urgent"]{--c:var(--c-urgent)}.cr-bar i[data-cat="echeance"]{--c:var(--c-echeance)}.cr-bar i[data-cat="traiter"]{--c:var(--c-traiter)}.cr-bar i[data-cat="sansrep"]{--c:var(--c-sansrep)}
+</style>
+<style id="ext">
+/* v83+ : ajouts (sauvegardes, relances, focus, recherche, calendrier, tableau, impression) */
+.snaps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.snap{border:1px solid var(--line);border-radius:14px;background:var(--surface-2);padding:10px 12px}
+.snap-r{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px}
+.snap-c{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:14px}
 </style>
 <script>
 (function(){
@@ -2893,8 +2902,8 @@ function renderBk(){
   if(!$('#bk-state'))return;
   var last=ls.get('lastbk',0);
   $('#bk-state').textContent=last?'Dernière sauvegarde : '+bkDate(last)+(bkAge()>=1?' (il y a '+bkAge()+' j)':'')+'.':'Aucune sauvegarde faite pour l’instant.';
-  var due=(S.tasks.length+S.styles.length>0)&&bkAge()>=14&&!bkSnooze;
-  $('#bk-banner').hidden=!due;
+  var due=(S.tasks.length+S.styles.length>0)&&bkAge()>=7&&!bkSnooze&&!(ls.get('bksnz',0)>Date.now());
+  $('#bk-banner').hidden=!due;try{snapRender()}catch(e){}
   if(due)$('#bk-banner-t').textContent=last?'Dernière sauvegarde il y a '+bkAge()+' jours.':'Pense à faire une première sauvegarde.';
 }
 async function bkExport(){
@@ -2943,7 +2952,7 @@ function bkApply(mode){
 }
 $('#bk-export').addEventListener('click',bkExport);
 $('#bk-banner-go').addEventListener('click',bkExport);
-$('#bk-banner-no').addEventListener('click',function(){bkSnooze=true;renderBk()});
+$('#bk-banner-no').addEventListener('click',function(){bkSnooze=true;ls.set('bksnz',Date.now()+2*86400000);renderBk()});
 $('#bk-import').addEventListener('click',function(){$('#bk-file').click()});
 $('#bk-file').addEventListener('change',function(){
   var f=this.files&&this.files[0];this.value='';if(!f)return;
@@ -3993,7 +4002,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v82';
+var APP_VER='v83';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
@@ -4476,6 +4485,117 @@ document.addEventListener('click',function(e){
   var r=e.target.closest('[data-gr]');
   if(r){var m=meets().find(function(x){return x.id===r.dataset.gr});if(m){setView('carnet',true);setCSec('meets');MT.id=m.id;MT.error='';MT.open=null;mtFill(m);renderMtResult();renderMtList()}}
 });
+/* ==== A : sauvegardes automatiques locales (instantanés) ==== */
+var SNAP_AUTO=14,SNAP_SECU=5,SNAP_PREFS=['hist','workhrs','trainedays','calhide','rem','remd','reg','lvl','style','mtfmt','crconv'];
+var SNAP={list:[],ready:false,db:null,useLs:false,rs:null,busy:false};
+function snapOpen(){
+  return new Promise(function(ok,ko){
+    if(SNAP.db)return ok(SNAP.db);
+    var rq;try{rq=window.indexedDB&&indexedDB.open('pr-backup',1)}catch(e){rq=null}
+    if(!rq)return ko(new Error('idb'));
+    rq.onupgradeneeded=function(){var db=rq.result;if(!db.objectStoreNames.contains('snaps'))db.createObjectStore('snaps',{keyPath:'id'})};
+    rq.onsuccess=function(){SNAP.db=rq.result;ok(SNAP.db)};
+    rq.onerror=function(){ko(rq.error||new Error('idb'))};
+    rq.onblocked=function(){ko(new Error('idb'))};
+  });
+}
+function snapIdb(mode,fn){
+  return snapOpen().then(function(db){return new Promise(function(ok,ko){
+    var tx=db.transaction('snaps',mode),st=tx.objectStore('snaps'),res=fn(st);
+    tx.oncomplete=function(){ok(res&&'result' in res?res.result:undefined)};tx.onerror=function(){ko(tx.error)};tx.onabort=function(){ko(tx.error||new Error('abort'))};
+  })});
+}
+function snapAll(){
+  if(SNAP.useLs)return Promise.resolve(ls.get('snaps',[]));
+  return snapIdb('readonly',function(st){return st.getAll()}).then(function(a){return a||[]},function(){SNAP.useLs=true;return ls.get('snaps',[])});
+}
+function snapSave(rec){
+  if(SNAP.useLs)return snapSaveLs(rec);
+  return snapIdb('readwrite',function(st){st.put(rec)}).catch(function(){SNAP.useLs=true;return snapSaveLs(rec)});
+}
+function snapSaveLs(rec){
+  var a=ls.get('snaps',[]).filter(function(x){return x.id!==rec.id});a.push(rec);
+  for(;;){
+    try{localStorage.setItem('pr.snaps',JSON.stringify(a));return Promise.resolve()}
+    catch(e){if(a.length<=1)return Promise.reject(e);var k=a.findIndex(function(x){return x.id!==rec.id&&x.kind==='auto'});if(k<0)k=a.findIndex(function(x){return x.id!==rec.id});a.splice(k,1)}
+  }
+}
+function snapDel(ids){
+  if(!ids.length)return Promise.resolve();
+  if(SNAP.useLs){var a=ls.get('snaps',[]).filter(function(x){return ids.indexOf(x.id)<0});ls.set('snaps',a);return Promise.resolve()}
+  return snapIdb('readwrite',function(st){ids.forEach(function(i){st.delete(i)})}).catch(function(){});
+}
+function snapCounts(tasks,styles){
+  return {t:tasks.filter(function(x){return !x.pil}).length,p:tasks.filter(function(x){return x.pil}).length,r:styles.filter(function(x){return x.meet}).length,m:styles.filter(function(x){return x.memo}).length};
+}
+function snapBuild(kind){
+  var tasks=JSON.parse(JSON.stringify(S.tasks)),styles=JSON.parse(JSON.stringify(S.styles.filter(nocal))),pf={},at=Date.now();
+  SNAP_PREFS.forEach(function(k){var v=ls.get(k,undefined);if(v!==undefined)pf[k]=v});
+  return {id:(kind==='secu'?'secu-':'auto-')+ymd(new Date(at))+(kind==='secu'?'-'+at:''),at:at,kind:kind,n:snapCounts(tasks,styles),data:{tasks:tasks,styles:styles,prefs:pf}};
+}
+function snapRotate(){
+  return snapAll().then(function(a){
+    var del=[];
+    ['auto','secu'].forEach(function(k){a.filter(function(x){return x.kind===k}).sort(function(x,y){return y.at-x.at}).slice(k==='auto'?SNAP_AUTO:SNAP_SECU).forEach(function(x){del.push(x.id)})});
+    return snapDel(del);
+  });
+}
+function snapRefresh(){return snapAll().then(function(a){SNAP.list=a.sort(function(x,y){return y.at-x.at});SNAP.ready=true;snapRender()}).catch(function(){})}
+/* un instantané par jour, à l'ouverture, jamais sur des données vides */
+function snapDaily(){
+  if(S.tasks.length+S.styles.filter(nocal).length===0)return Promise.resolve();
+  var id='auto-'+ymd(new Date());
+  return snapAll().then(function(a){
+    if(a.some(function(x){return x.id===id}))return;
+    return snapSave(snapBuild('auto')).then(snapRotate);
+  }).then(snapRefresh).catch(function(){});
+}
+function snapDiff(d){
+  var cur={},snap={},ch=0,add=0,rem=0;
+  S.tasks.concat(S.styles.filter(nocal)).forEach(function(x){cur[x.id]=JSON.stringify(x)});
+  d.tasks.concat(d.styles).forEach(function(x){snap[x.id]=JSON.stringify(x)});
+  Object.keys(snap).forEach(function(k){if(!(k in cur))add++;else if(cur[k]!==snap[k])ch++});
+  Object.keys(cur).forEach(function(k){if(!(k in snap))rem++});
+  return {add:add,rem:rem,ch:ch};
+}
+function snapLabel(c){return c.t+' tâche'+(c.t>1?'s':'')+' · '+c.p+' action'+(c.p>1?'s':'')+' · '+c.r+' réunion'+(c.r>1?'s':'')+' · '+c.m+' mémo'+(c.m>1?'s':'')}
+function snapRender(){
+  var box=$('#snap-list');if(!box)return;
+  var h='';
+  if(!SNAP.ready)h='<p class="note" style="margin:0">Chargement…</p>';
+  else if(!SNAP.list.length)h='<p class="note" style="margin:0">Aucune sauvegarde automatique pour l’instant : la première sera faite à la prochaine ouverture de l’application.</p>';
+  else h='<details id="snap-det"'+(SNAP.open||SNAP.rs?' open':'')+'><summary style="cursor:pointer;font-size:14px;margin-bottom:8px">Copies automatiques ('+SNAP.list.length+') : la dernière date du '+esc(bkDate(SNAP.list[0].at))+'</summary><ul class="snaps">'+SNAP.list.map(function(x){
+    var rs=SNAP.rs===x.id,d=rs?snapDiff(x.data):null;
+    return '<li class="snap" data-sid="'+esc(x.id)+'"><div class="snap-r"><div><strong>'+esc(bkDate(x.at))+'</strong>'+(x.kind==='secu'?' <span class="tg">Avant restauration</span>':'')+'<div class="note" style="margin:2px 0 0">'+esc(snapLabel(x.n))+'</div></div>'+
+      (rs?'':'<button type="button" class="mini" data-snap="ask">Restaurer</button>')+'</div>'+
+      (rs?'<div class="snap-c"><p style="margin:0 0 6px"><strong>Ce qui va changer</strong></p><ul style="margin:0 0 8px;padding-left:18px"><li>'+d.add+' élément'+(d.add>1?'s':'')+' retrouvé'+(d.add>1?'s':'')+' (absent'+(d.add>1?'s':'')+' aujourd’hui)</li><li>'+d.rem+' élément'+(d.rem>1?'s':'')+' créé'+(d.rem>1?'s':'')+' depuis cette date '+(d.rem>1?'seront retirés':'sera retiré')+'</li><li>'+d.ch+' élément'+(d.ch>1?'s':'')+' remis dans l’état de l’époque</li></ul><p class="note" style="margin:0 0 8px">Avant cela, une sauvegarde de sécurité de l’état actuel est faite : tu pourras revenir en arrière.</p><div class="actions" style="padding:0"><button type="button" class="mini danger" data-snap="go"'+(SNAP.busy?' disabled':'')+'>Confirmer la restauration</button><button type="button" class="mini" data-snap="no">Annuler</button></div></div>':'')+'</li>';
+  }).join('')+'</ul></details>';
+  box.innerHTML=h;
+}
+function snapRestore(id){
+  var rec=SNAP.list.find(function(x){return x.id===id});if(!rec||SNAP.busy)return;
+  SNAP.busy=true;snapRender();
+  /* 1) instantané de sécurité de l'état actuel : si c'est impossible, on s'arrête */
+  var sec=snapBuild('secu');
+  snapSave(sec).then(snapRotate).then(function(){
+    var d=JSON.parse(JSON.stringify(rec.data));
+    bkPending={tasks:d.tasks.filter(function(t){return t&&typeof t.id==='string'}),styles:d.styles.filter(function(t){return t&&typeof t.id==='string'}).concat(S.styles.filter(function(x){return x.cal})),hist:Array.isArray(d.prefs&&d.prefs.hist)?d.prefs.hist:HIST.slice()};
+    bkApply('replace');
+    var pf=d.prefs||{};Object.keys(pf).forEach(function(k){if(k!=='hist'&&SNAP_PREFS.indexOf(k)>=0)ls.set(k,pf[k])});
+    SNAP.rs=null;SNAP.busy=false;toast('Sauvegarde restaurée. Une copie de sécurité de l’état d’avant a été gardée.',5000);
+    return snapRefresh();
+  }).catch(function(){SNAP.busy=false;SNAP.rs=null;snapRender();toast('Restauration annulée : la copie de sécurité n’a pas pu être faite. Rien n’a été modifié.',5000)});
+}
+document.addEventListener('click',function(e){
+  var b=e.target.closest('[data-snap]');if(!b)return;
+  var li=b.closest('.snap'),id=li&&li.dataset.sid,a=b.dataset.snap;
+  if(a==='ask'){SNAP.rs=id;snapRender()}
+  else if(a==='no'){SNAP.rs=null;snapRender()}
+  else if(a==='go'&&id)snapRestore(id);
+});
+document.addEventListener('toggle',function(e){if(e.target&&e.target.id==='snap-det')SNAP.open=e.target.open},true);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)snapDaily()});
+setTimeout(function(){snapDaily().then(snapRefresh)},1500);
 mtFill(null);renderComposer();renderEditor();renderSync();renderTasks();renderStyles();renderProv();renderSb();renderPush();pushRefresh();renderCap();renderCal();renderMemos();setCSec(ls.get('csec','memos'),true);nlRender();renderExtract();setMode(X.mode,true);
 checkReminders();renderBk();
 if(CFGJOIN){setView('reglages',true);renderSb();toast('Adresse et clé reprises. Saisis ton mot de passe, puis « Se connecter ».',6000)}
