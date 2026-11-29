@@ -1411,6 +1411,27 @@ li.task[draggable=true]{cursor:grab}li.task.dragging{opacity:.4}
   body:has(#panels[data-view="tb"]) #alerts .alert{flex:none;min-height:40px;padding:2px 6px 2px 12px;border-radius:999px;gap:8px}
   body:has(#panels[data-view="tb"]) #alerts .amain{flex-direction:row;align-items:baseline;gap:8px}
 }
+/* ---- v107 : vue Tableau : colonnes vides repliées, cartes compactes ---- */
+.kb-col.kb-fold{flex:0 0 34px;padding:10px 4px;min-height:150px;cursor:pointer;align-items:center;gap:0;background:var(--surface-2)}
+.kb-col.kb-fold:hover,.kb-col.kb-fold:focus-visible{border-color:var(--accent)}
+.kb-col.kb-fold .kb-ch{writing-mode:vertical-rl;margin:0;justify-content:flex-start;align-items:center;gap:8px;white-space:nowrap;font-size:12.5px}
+.kb-col.kb-fold .kb-e,.kb-col.kb-fold .rows{display:none}
+.kb-col .task{padding:0 4px 0 2px;min-height:44px}
+.kb-col .check,.kb-col .more{width:40px;height:40px}
+@media (hover:hover) and (pointer:fine){.kb-col .task{min-height:38px}.kb-col .check,.kb-col .more{width:34px;height:34px}}
+.kb-col .tmain{flex-direction:row;flex-wrap:wrap;align-items:center;gap:0 6px;padding:4px 0}
+.kb-col .trow{display:contents}
+.kb-col .ttext{flex:1 1 90px;min-width:0;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-line-clamp:unset}
+.kb-col .task:has(>.actions) .ttext,.kb-col .task:has(.editbox) .ttext{white-space:normal;overflow:visible;text-overflow:clip}
+.kb-col .impt{margin-top:0}
+.kb-col .tmain .metarow{flex:0 1 auto;min-width:0;flex-wrap:wrap;justify-content:flex-end;margin-left:auto;gap:0 6px}
+.kb-col .tmain .metarow:empty{display:none}
+.kb-det{grid-column:1/-1;display:grid;grid-template-rows:0fr;transition:grid-template-rows .18s ease;margin:0 4px 0 38px}
+.kb-di{min-height:0;overflow:hidden;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.kb-di::after{content:'';flex:0 0 100%;height:4px}
+.kb-di .tsub{width:100%}
+.kb-col .task:has(>.actions)>.kb-det{grid-template-rows:1fr}
+@media (hover:hover){.kb-col .task:hover>.kb-det,.kb-col .task:focus-within>.kb-det{grid-template-rows:1fr;transition-delay:.12s}}
 </style>
 <script>
 (function(){
@@ -4720,7 +4741,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v106';
+var APP_VER='v107';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
@@ -5663,7 +5684,7 @@ function fcTick(){
 /* ==== I : vues « Calendrier » et « Tableau » des tâches (inspiration ClickUp) ; la liste reste la vue par défaut ==== */
 S.vmode=ls.get('tview','')==='cal'?'cal':ls.get('tview','')==='board'?'board':'';
 renderViewbar();
-var KC={mode:ls.get('calmode','month')==='week'?'week':'month',ref:new Date(),sel:ymd(new Date())},KB={edit:false,sx:0,drag:null};
+var KC={mode:ls.get('calmode','month')==='week'?'week':'month',ref:new Date(),sel:ymd(new Date())},KB={edit:false,sx:0,drag:null,x:{}};
 function kDrag(){try{return !!(window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches)}catch(e){return false}}
 function kcWeekStart(d){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x}
 function kcDayTasks(map,key){return (map[key]||[]).slice().sort(function(a,b){var ta=hasTime(a)?a.due.slice(11):'99',tb=hasTime(b)?b.due.slice(11):'99';return ta<tb?-1:ta>tb?1:cmp(a,b)})}
@@ -5702,13 +5723,27 @@ function kcHtml(){
 function kbRow(t,drag){var r=row(t);return drag?r.replace('<li class="task','<li draggable="true" class="task'):r}
 function kbHtml(){
   var drag=kDrag(),STEPS=plSteps(),all=S.tasks.filter(catOk).filter(function(t){return !t.pil}),open=all.filter(function(t){return !t.done}),done=all.filter(function(t){return t.done}).sort(function(a,b){return (b.doneAt||0)-(a.doneAt||0)});
-  var col=function(title,items,key,n){return '<section class="kb-col" data-ks="'+esc(key)+'" aria-label="'+esc(title)+'"><h3 class="kb-ch">'+esc(title)+'<em>'+(n==null?items.length:n)+'</em></h3>'+(items.length?'<ul class="rows">'+items.map(function(t){return kbRow(t,drag)}).join('')+'</ul>':'<p class="kb-e">Aucune tâche</p>')+'</section>'};
+  var nz=function(i,n){return (n==null?i.length:n)>0},anyFull=STEPS.some(function(n){return nz(open.filter(function(t){return stepOf(t)===n}))})||done.length>0;
+  var col=function(title,items,key,n){var cnt=n==null?items.length:n,emp=cnt===0&&anyFull,fold=emp&&!KB.x[key];return '<section class="kb-col'+(emp?' kb-empty':'')+(fold?' kb-fold':'')+'" data-ks="'+esc(key)+'" aria-label="'+esc(title)+(fold?' : vide, toucher pour déplier':'')+'"'+(fold?' tabindex="0" role="button" aria-expanded="false" title="'+esc(title)+' : vide (toucher pour déplier)"':'')+'><h3 class="kb-ch">'+esc(title)+'<em>'+(n==null?items.length:n)+'</em></h3>'+(items.length?'<ul class="rows">'+items.map(function(t){return kbRow(t,drag)}).join('')+'</ul>':'<p class="kb-e">Aucune tâche</p>')+'</section>'};
   var L=plLists(),ed='';
   if(KB.edit)ed='<div class="card kb-ed"><label class="fld">Statuts (un par ligne, dans l’ordre). « En cours » est toujours le premier.<textarea id="kb-st" rows="5" maxlength="600">'+esc((L.steps.length?L.steps:['En cours']).join('\n'))+'</textarea></label><p class="note" style="margin:0">Ce sont aussi les étapes de Pilotage. Retirer un statut ne supprime rien : ses tâches repassent « En cours ».</p><div class="actions" style="padding:0"><button type="button" class="mini primary" data-kb="save">Enregistrer</button><button type="button" class="mini" data-kb="cancel">Annuler</button></div></div>';
   return '<div class="kb"><div class="kb-bar"><span class="note" style="margin:0">'+(drag?'Glisse une tâche dans une colonne pour changer son statut.':'Dans les options d’une tâche : « Étape » change son statut.')+'</span><button type="button" class="mini" data-kb="edit">'+(KB.edit?'Fermer':'Modifier les statuts')+'</button></div>'+ed+
     '<div class="kb-board" style="--kn:'+(STEPS.length+1)+'">'+STEPS.map(function(n){return col(n,open.filter(function(t){return stepOf(t)===n}).sort(cmp),n)}).join('')+col('Terminées',done.slice(0,15),'__done',done.length)+'</div></div>';
 }
-function kvAfter(){try{$('#panels').dataset.tv=S.vmode==='board'?'board':''}catch(e){}document.querySelectorAll('#list .kb-col .ttext').forEach(function(x){x.title=x.textContent});var b=document.querySelector('#list .kb-board');if(b&&KB.sx)b.scrollLeft=KB.sx}
+/* v107 : mise en page des colonnes (vides = bande de 34 px) et cartes compactes (détails repliés dans .kb-det) */
+function kbLayout(){var b=document.querySelector('#list .kb-board');if(!b)return;b.style.gridTemplateColumns=[].map.call(b.querySelectorAll(':scope>.kb-col'),function(c){return c.classList.contains('kb-fold')?'34px':'minmax(170px,1fr)'}).join(' ')}
+function kbCompact(){
+  document.querySelectorAll('#list .kb-col li.task').forEach(function(li){
+    if(li.querySelector(':scope>.kb-det')||!li.querySelector(':scope>.tmain'))return;
+    var it=[],mr=li.querySelector(':scope>.tmain>.metarow'),ts=li.querySelector(':scope>.tsub');
+    if(mr)[].slice.call(mr.children).forEach(function(c){if(!(c.classList.contains('meta')||(c.classList.contains('tg')&&(c.classList.contains('pro')||c.classList.contains('perso')))))it.push(c)});
+    if(ts)it.push(ts);
+    if(!it.length)return;
+    var d=document.createElement('div'),i=document.createElement('div');d.className='kb-det';i.className='kb-di';it.forEach(function(x){i.appendChild(x)});d.appendChild(i);
+    var ac=li.querySelector(':scope>.actions');li.insertBefore(d,ac||null);
+  });
+}
+function kvAfter(){try{$('#panels').dataset.tv=S.vmode==='board'?'board':''}catch(e){}try{kbCompact();kbLayout()}catch(e){}document.querySelectorAll('#list .kb-col .ttext').forEach(function(x){x.title=x.textContent});var b=document.querySelector('#list .kb-board');if(b&&KB.sx)b.scrollLeft=KB.sx}
 function kvDrop(id,target){
   var t=S.tasks.find(function(x){return x.id===id});if(!t)return;
   if(target.day){
@@ -5762,6 +5797,24 @@ function kvDrop(id,target){
     kvDrop(id,z.dataset.kd?{day:z.dataset.kd}:{step:z.dataset.ks});
   });
   L.addEventListener('scroll',function(e){if(e.target.classList&&e.target.classList.contains('kb-board'))KB.sx=e.target.scrollLeft},true);
+  /* v107 : colonnes vides repliées (toucher = déplier/replier ; le survol d'un glissement la déploie) ; clic sur une carte = ouvrir ses détails */
+  function kbTog(c){var k=c.dataset.ks;KB.x[k]=!KB.x[k];var sx=document.querySelector('#list .kb-board');if(sx)KB.sx=sx.scrollLeft;renderTasks()}
+  L.addEventListener('click',function(e){
+    var c=e.target.closest('.kb-col.kb-empty');
+    if(c&&(c.classList.contains('kb-fold')||e.target.closest('.kb-ch'))&&!c.classList.contains('kb-tmp')){kbTog(c);return}
+    var m=e.target.closest('.kb-col .tmain');
+    if(m&&!e.target.closest('button,a,input,select,textarea')){var li=m.closest('li.task'),mb=li&&li.querySelector(':scope>.more');if(mb)mb.click()}
+  });
+  L.addEventListener('keydown',function(e){
+    if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('kb-fold')){e.preventDefault();kbTog(e.target)}
+  });
+  L.addEventListener('dragover',function(e){
+    if(!KB.drag)return;var z=e.target.closest('.kb-col.kb-fold');
+    if(z){z.classList.remove('kb-fold');z.classList.add('kb-tmp');kbLayout()}
+  });
+  function kbUntmp(){var t=document.querySelectorAll('#list .kb-tmp');if(!t.length)return;t.forEach(function(x){x.classList.remove('kb-tmp');x.classList.add('kb-fold')});kbLayout()}
+  L.addEventListener('dragend',kbUntmp);
+  L.addEventListener('drop',function(){setTimeout(kbUntmp,0)});
 })();
 mtFill(null);renderComposer();renderEditor();renderSync();renderTasks();renderStyles();renderProv();renderSb();renderPush();pushRefresh();renderCap();renderCal();renderMemos();setCSec(ls.get('csec','memos'),true);nlRender();renderExtract();setMode(X.mode,true);
 checkReminders();renderBk();
