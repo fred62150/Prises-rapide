@@ -276,6 +276,18 @@ details.setup summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 
 .trow2 .tt{font-weight:600;overflow-wrap:anywhere}
 .trow2 .km{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
 .trow2 .actions{grid-column:1/-1;padding:4px 0 0}
+.trc{padding:12px}
+.trc-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:8px}
+.trc-w{font-size:11px;font-weight:600;color:var(--muted);text-align:center;padding:2px 0}
+.trc-d{position:relative;min-height:44px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--fg);font:inherit;font-size:14px;font-variant-numeric:tabular-nums;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.trc-d:hover{background:var(--surface-2)}
+.trc-d.out{visibility:hidden;pointer-events:none}
+.trc-d.today{border-color:var(--accent);font-weight:700;color:var(--accent)}
+.trc-d.sel{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.trc-d.has::after{content:'';position:absolute;bottom:5px;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--accent)}
+.trc-d.sel.has::after{background:var(--accent-fg)}
+.trc-day{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.trc-day .trow2{padding-left:0;padding-right:0}
 .monthbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .monthbar strong{font-family:var(--font-display)}
 .rt{display:grid;grid-template-columns:minmax(0,1fr) 96px auto;gap:8px;align-items:center}
@@ -739,6 +751,11 @@ details.pl-note[open]>summary>span{display:none}
     </section>
     <section class="panel" id="p-trajets" aria-label="Trajets">
       <button type="button" class="back" data-back>‹ Retour aux tâches</button>
+      <div class="card trc" id="tr-cal">
+        <div class="monthbar"><button type="button" class="mini" id="trc-prev" aria-label="Mois précédent">‹</button><strong id="trc-month"></strong><button type="button" class="mini" id="trc-next" aria-label="Mois suivant">›</button></div>
+        <div class="trc-g" id="trc-grid" role="grid" aria-label="Calendrier des déplacements"></div>
+        <div class="trc-day" id="trc-day" hidden></div>
+      </div>
       <form class="card editor" id="tripform" autocomplete="off">
         <div class="when">
           <label class="fld">Date<input type="date" id="tr-date"></label>
@@ -2875,6 +2892,13 @@ function trReset(){
   $('#tr-date').value=ymd(new Date());$('#tr-from').value='';$('#tr-to').value='';$('#tr-km').value='';$('#tr-motif').value='';
   $('#tr-ar').value='1';$('#tr-save').textContent='Enregistrer';$('#tr-cancel').hidden=true;$('#tr-price').value='';$('#tr-meal').value='';$('#tr-mealn').value='1';trCats();trMode();
 }
+function trRowHtml(t){
+    var d=new Date(+t.date.slice(0,4),+t.date.slice(5,7)-1,+t.date.slice(8,10)).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'});
+    var open=TR.open===t.id;
+    return '<div class="trow2" data-id="'+esc(t.id)+'"><div><div class="tt">'+esc(t.from)+(t.ar?' ⇄ ':' → ')+esc(t.to)+'</div><div class="metarow"><span class="meta">'+esc(d)+' · '+esc(MODES[t.mode]||'')+'</span>'+(t.cat?'<span class="tg '+esc(t.cat)+'">'+(t.cat==='pro'?'Pro':'Perso')+'</span>':'')+(t.meal?'<span class="tg">🍽 '+(t.meal==='adm'?'Admin.':'Ext.')+(t.mealN>1?' ×'+t.mealN:'')+'</span>':'')+(t.motif?'<span class="meta">'+esc(t.motif)+'</span>':'')+'</div></div>'+
+      '<button type="button" class="mini" data-ta="more" aria-expanded="'+open+'"><span class="km">'+(t.mode==='train'?(t.price?euro(t.price):'—'):(t.km?kmFmt(tripTotal(t)):'—'))+'</span></button>'+
+      (open?'<div class="actions"><button type="button" class="mini" data-ta="edit">Modifier</button><button type="button" class="mini" data-ta="dup">Refaire aujourd’hui</button><button type="button" class="mini danger" data-ta="del">'+(TR.confirmDel===t.id?'Confirmer la suppression':'Supprimer')+'</button></div>':'')+'</div>';
+}
 function renderTrips(){
   if(!$('#tr-list'))return;
   var all=trips(),rs=routes();
@@ -2894,17 +2918,12 @@ function renderTrips(){
   var tot=0,pro=0;list.forEach(function(t){var k=tripTotal(t);tot+=k;if(t.cat==='pro')pro+=k});
   var bil=0,me=0,ma=0;list.forEach(function(t){if(t.mode==='train')bil+=+t.price||0;if(t.meal==='ext')me+=t.mealN||1;if(t.meal==='adm')ma+=t.mealN||1});
   $('#tr-sum').textContent=list.length?list.length+' trajet'+(list.length>1?'s':'')+' · '+kmFmt(tot)+(pro&&pro!==tot?' (Pro : '+kmFmt(pro)+')':'')+(bil?' · Billets : '+euro(bil):'')+(me?' · Repas ext. : '+me:'')+(ma?' · Repas admin. : '+ma:''):'Aucun trajet ce mois-ci.';
-  $('#tr-list').innerHTML=list.map(function(t){
-    var d=new Date(+t.date.slice(0,4),+t.date.slice(5,7)-1,+t.date.slice(8,10)).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'});
-    var open=TR.open===t.id;
-    return '<div class="trow2" data-id="'+esc(t.id)+'"><div><div class="tt">'+esc(t.from)+(t.ar?' ⇄ ':' → ')+esc(t.to)+'</div><div class="metarow"><span class="meta">'+esc(d)+' · '+esc(MODES[t.mode]||'')+'</span>'+(t.cat?'<span class="tg '+esc(t.cat)+'">'+(t.cat==='pro'?'Pro':'Perso')+'</span>':'')+(t.meal?'<span class="tg">🍽 '+(t.meal==='adm'?'Admin.':'Ext.')+(t.mealN>1?' ×'+t.mealN:'')+'</span>':'')+(t.motif?'<span class="meta">'+esc(t.motif)+'</span>':'')+'</div></div>'+
-      '<button type="button" class="mini" data-ta="more" aria-expanded="'+open+'"><span class="km">'+(t.mode==='train'?(t.price?euro(t.price):'—'):(t.km?kmFmt(tripTotal(t)):'—'))+'</span></button>'+
-      (open?'<div class="actions"><button type="button" class="mini" data-ta="edit">Modifier</button><button type="button" class="mini" data-ta="dup">Refaire aujourd’hui</button><button type="button" class="mini danger" data-ta="del">'+(TR.confirmDel===t.id?'Confirmer la suppression':'Supprimer')+'</button></div>':'')+'</div>';
-  }).join('');
+  $('#tr-list').innerHTML=list.map(trRowHtml).join('');
   // distances mémorisées
   $('#tr-rsum').textContent='Distances mémorisées ('+rs.length+')';
   $('#tr-routes').innerHTML=rs.length?'<p class="note" style="margin:0">Distance aller, réutilisée automatiquement. Modifie-la ici si besoin.</p>'+rs.slice().sort(function(a,b){return placeN(a.a)<placeN(b.a)?-1:1}).map(function(r){
     return '<div class="rt" data-id="'+esc(r.id)+'"><span>'+esc(r.a)+' ⇄ '+esc(r.b)+'</span><input type="number" inputmode="decimal" step="0.1" min="0" value="'+esc(r.km)+'" aria-label="Distance '+esc(r.a)+' '+esc(r.b)+'"><button type="button" class="mini danger" data-ra="del" aria-label="Oublier cette distance">✕</button></div>'}).join(''):'<p class="note" style="margin:0">Les distances saisies seront retenues ici.</p>';
+  try{trCal(all)}catch(e){}
 }
 function saveRoute(a,b,km){
   if(!a||!b||!(km>0))return;
@@ -2955,7 +2974,7 @@ $('#tr-favs').addEventListener('click',function(e){
   if(!findRoute(t.from,t.to)&&t.km){$('#tr-km').value=t.km;trKmNote()}
   $('#tr-motif').focus();
 });
-$('#tr-list').addEventListener('click',function(e){
+function trListClick(e){
   var a=e.target.closest('[data-ta]');if(!a)return;var row=a.closest('.trow2'),t=trips().find(function(x){return x.id===row.dataset.id});if(!t)return;
   var k=a.dataset.ta;
   if(k==='more'){TR.open=TR.open===t.id?null:t.id;TR.confirmDel=null;renderTrips();return}
@@ -2968,7 +2987,8 @@ $('#tr-list').addEventListener('click',function(e){
     TR.open=null;renderTrips();$('#tripform').scrollIntoView({behavior:'smooth',block:'start'});return;
   }
   if(k==='del'){if(TR.confirmDel!==t.id){TR.confirmDel=t.id;renderTrips();return}TR.confirmDel=null;TR.open=null;guard(store.del(t.id))}
-});
+}
+$('#tr-list').addEventListener('click',trListClick);$('#trc-day').addEventListener('click',trListClick);
 $('#tr-routes').addEventListener('change',function(e){
   var row=e.target.closest('.rt');if(!row||e.target.tagName!=='INPUT')return;
   var km=Math.round((+String(e.target.value).replace(',','.')||0)*10)/10;
@@ -2977,6 +2997,36 @@ $('#tr-routes').addEventListener('change',function(e){
 $('#tr-routes').addEventListener('click',function(e){var b=e.target.closest('[data-ra=del]');if(b){guard(store.del(b.closest('.rt').dataset.id))}});
 function trMonthStep(n){var y=+TR.month.slice(0,4),m=+TR.month.slice(5,7)-1+n,d=new Date(y,m,1);TR.month=ymd(d).slice(0,7);TR.open=null;renderTrips()}
 $('#tr-prev').addEventListener('click',function(){trMonthStep(-1)});$('#tr-next').addEventListener('click',function(){trMonthStep(1)});
+/* calendrier mensuel des déplacements (v93) */
+function trCal(all){
+  var m=TR.month,y=+m.slice(0,4),mo=+m.slice(5,7)-1,first=new Date(y,mo,1),n=new Date(y,mo+1,0).getDate(),off=(first.getDay()+6)%7,td=ymd(new Date()),cnt={};
+  all.forEach(function(t){if((t.date||'').slice(0,7)===m){cnt[t.date]=(cnt[t.date]||0)+1}});
+  var lab=first.toLocaleDateString('fr-FR',{month:'long',year:'numeric'});$('#trc-month').textContent=lab.charAt(0).toUpperCase()+lab.slice(1);
+  var h=['L','M','M','J','V','S','D'].map(function(w){return '<div class="trc-w" aria-hidden="true">'+w+'</div>'}).join(''),i;
+  for(i=0;i<off;i++)h+='<span class="trc-d out" aria-hidden="true"></span>';
+  for(i=1;i<=n;i++){
+    var key=m+'-'+(i<10?'0':'')+i,c=cnt[key]||0;
+    h+='<button type="button" class="trc-d'+(c?' has':'')+(key===td?' today':'')+(key===TR.day?' sel':'')+'" data-d="'+key+'" aria-label="'+i+' '+esc(lab)+(c?', '+c+' trajet'+(c>1?'s':''):', aucun trajet')+'"'+(key===TR.day?' aria-pressed="true"':'')+'>'+i+'</button>';
+  }
+  $('#trc-grid').innerHTML=h;
+  var box=$('#trc-day');
+  if(!TR.day||TR.day.slice(0,7)!==m){box.hidden=true;box.innerHTML='';return}
+  var dd=new Date(+TR.day.slice(0,4),+TR.day.slice(5,7)-1,+TR.day.slice(8,10)).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+  var list=all.filter(function(t){return t.date===TR.day}).sort(function(a,b){return (a.created||0)-(b.created||0)});
+  box.hidden=false;
+  box.innerHTML='<div class="monthbar"><strong style="font-size:14px">'+esc(dd.charAt(0).toUpperCase()+dd.slice(1))+'</strong><button type="button" class="mini primary" data-trc="new">Saisir un trajet</button></div>'+
+    (list.length?list.map(trRowHtml).join(''):'<p class="note" style="margin:6px 0 0">Aucun trajet ce jour-là. La date est prête dans le formulaire.</p>');
+}
+$('#trc-prev').addEventListener('click',function(){trMonthStep(-1)});$('#trc-next').addEventListener('click',function(){trMonthStep(1)});
+$('#trc-grid').addEventListener('click',function(e){
+  var b=e.target.closest('[data-d]');if(!b)return;
+  TR.day=b.dataset.d;TR.open=null;TR.confirmDel=null;
+  if(!TR.edit)$('#tr-date').value=TR.day;
+  renderTrips();
+});
+$('#trc-day').addEventListener('click',function(e){
+  if(e.target.closest('[data-trc=new]')){if(!TR.edit)$('#tr-date').value=TR.day;$('#tripform').scrollIntoView({behavior:'smooth',block:'start'});try{$('#tr-from').focus({preventScroll:true})}catch(x){}}
+});
 function trRows(){
   return trips().filter(function(t){return (t.date||'').slice(0,7)===TR.month}).sort(function(a,b){return a.date<b.date?-1:1}).map(function(t){
     return [t.date.split('-').reverse().join('/'),t.from,t.to,t.ar?'Aller-retour':'Aller simple',String(t.km||0).replace('.',','),String(tripTotal(t)).replace('.',','),MODES[t.mode]||'',t.cat==='pro'?'Pro':t.cat==='perso'?'Perso':'',t.mode==='train'&&t.price?String(t.price).replace('.',','):'',t.meal?(t.meal==='adm'?'Administratif':'Extérieur'):'',t.meal?String(t.mealN||1):'',t.motif||''];
@@ -4135,7 +4185,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v92';
+var APP_VER='v93';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
