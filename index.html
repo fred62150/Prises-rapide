@@ -828,6 +828,7 @@ details.pl-note[open]>summary>span{display:none}
       <h2 class="tb-date" id="tb-date"></h2>
       <div class="tb-bar"><div class="seg" id="tb-src" role="group" aria-label="Afficher"><button type="button" data-ts="" aria-pressed="true">Tout</button><button type="button" data-ts="task" aria-pressed="false">Tâches</button><button type="button" data-ts="pil" aria-pressed="false">Pilotage</button></div><div class="tb-new"><button type="button" class="mini primary" id="tb-nt">+ Tâche</button><button type="button" class="mini primary" id="tb-np">+ Pilotage</button></div></div>
       <div class="tb-tiles" id="tb-tiles"></div>
+      <div id="tb-links" class="lk-row" hidden aria-label="Liens favoris"></div>
       <div id="tb-rel"></div>
       <div id="tb-plan"></div>
       <div id="tb-load"></div>
@@ -3214,7 +3215,15 @@ function lkTile(l){
     '<span class="lk-ic">'+lkIcon(l.icon)+'</span><span class="lk-n">'+esc(l.name||linkHost(l.url)||'Lien')+'<span class="lk-h">'+esc(c.ok?linkHost(c.url):'adresse non valide')+'</span></span>'+(c.ok?'</a>':'</div>')+
     '<div class="lk-act"><button type="button" class="mini" data-la="fav" aria-pressed="'+fav+'" aria-label="'+(fav?'Retirer des favoris':'Mettre en favori')+'" title="Favori">'+IC.star(fav)+'</button><button type="button" class="mini" data-la="edit">Modifier</button><button type="button" class="mini danger" data-la="del">'+(LK.confirmDel===l.id?'Confirmer':'Supprimer')+'</button></div></div>';
 }
+/* rangée de liens favoris dans « Aujourd'hui » (v98) */
+function renderTbLinks(){
+  var b=$('#tb-links');if(!b)return;
+  var f=links().filter(function(l){return l.fav&&linkCheck(l.url).ok}).sort(function(x,y){return (x.created||0)-(y.created||0)});
+  b.hidden=!f.length;
+  b.innerHTML=f.map(function(l){var c=linkCheck(l.url);return '<a class="lk-chip" href="'+esc(c.url)+'" target="_blank" rel="noopener noreferrer"><span class="lk-ic">'+lkIcon(l.icon,16)+'</span>'+esc(l.name||linkHost(c.url))+'</a>'}).join('');
+}
 function renderLinks(){
+  try{renderTbLinks()}catch(e){}
   if(!$('#lk-list'))return;
   var all=links().sort(function(a,b){return (a.created||0)-(b.created||0)}),cats={};
   all.forEach(function(l){var k=l.cat||'';cats[k]=1});
@@ -3345,6 +3354,7 @@ function setView(v,push){
   VIEWS.forEach(function(k){var t=$('#tab-'+k);if(t)t.setAttribute('aria-current',k===v?'page':'false')});
   if(v==='courrier'||v==='mails'||v==='mm'){try{renderCourrier()}catch(e){}}
   if(v==='liens'){try{linksSeed();renderLinks()}catch(e){}}
+  if(v==='tb'){try{renderTbLinks()}catch(e){}}
   if(push){try{location.hash=v}catch(e){}}
 }
 VIEWS.forEach(function(k){var t=$('#tab-'+k);if(t)t.addEventListener('click',function(){setView(k,true)})});
@@ -4402,7 +4412,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v97';
+var APP_VER='v98';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
