@@ -782,7 +782,9 @@ details.pl-note[open]>summary>span{display:none}
           <button type="button" class="chip" data-tc="pro" aria-pressed="true">Pro</button>
           <button type="button" class="chip" data-tc="perso" aria-pressed="false">Perso</button>
         </div>
-        <label class="fld">Motif (facultatif)<input id="tr-motif" placeholder="Ex. : réunion MFA" maxlength="160"></label>
+        <label class="fld">Motif (facultatif)<input id="tr-motif" list="tr-motif-dl" placeholder="Ex. : réunion MFA" maxlength="160"></label>
+        <datalist id="tr-motif-dl"></datalist>
+        <div class="chips" id="tr-motifs" style="margin:0" hidden role="group" aria-label="Motifs fréquents"></div>
         <div class="bar">
           <span class="count" id="tr-total"></span>
           <span style="display:flex;gap:8px"><button type="button" class="btn" id="tr-cancel" hidden>Annuler</button><button type="submit" class="btn primary" id="tr-save">Enregistrer</button></span>
@@ -2924,6 +2926,7 @@ function renderTrips(){
   $('#tr-routes').innerHTML=rs.length?'<p class="note" style="margin:0">Distance aller, réutilisée automatiquement. Modifie-la ici si besoin.</p>'+rs.slice().sort(function(a,b){return placeN(a.a)<placeN(b.a)?-1:1}).map(function(r){
     return '<div class="rt" data-id="'+esc(r.id)+'"><span>'+esc(r.a)+' ⇄ '+esc(r.b)+'</span><input type="number" inputmode="decimal" step="0.1" min="0" value="'+esc(r.km)+'" aria-label="Distance '+esc(r.a)+' '+esc(r.b)+'"><button type="button" class="mini danger" data-ra="del" aria-label="Oublier cette distance">✕</button></div>'}).join(''):'<p class="note" style="margin:0">Les distances saisies seront retenues ici.</p>';
   try{trCal(all)}catch(e){}
+  try{trMotifs(all)}catch(e){}
 }
 function saveRoute(a,b,km){
   if(!a||!b||!(km>0))return;
@@ -2997,6 +3000,19 @@ $('#tr-routes').addEventListener('change',function(e){
 $('#tr-routes').addEventListener('click',function(e){var b=e.target.closest('[data-ra=del]');if(b){guard(store.del(b.closest('.rt').dataset.id))}});
 function trMonthStep(n){var y=+TR.month.slice(0,4),m=+TR.month.slice(5,7)-1+n,d=new Date(y,m,1);TR.month=ymd(d).slice(0,7);TR.open=null;renderTrips()}
 $('#tr-prev').addEventListener('click',function(){trMonthStep(-1)});$('#tr-next').addEventListener('click',function(){trMonthStep(1)});
+/* motifs mémorisés (v94) : calculés à partir des trajets existants, aucune ressaisie */
+function trMotifList(all){
+  var c={};
+  all.forEach(function(t){var m=String(t.motif||'').trim(),k=placeN(m);if(!k)return;var o=c[k]||(c[k]={n:0,m:m,at:0});o.n++;if((t.created||0)>=o.at){o.at=t.created||0;o.m=m}});
+  return Object.keys(c).map(function(k){return c[k]}).sort(function(a,b){return b.n-a.n||b.at-a.at});
+}
+function trMotifs(all){
+  var l=trMotifList(all);
+  $('#tr-motif-dl').innerHTML=l.slice(0,60).map(function(o){return '<option value="'+esc(o.m)+'">'}).join('');
+  var b=$('#tr-motifs');b.hidden=!l.length;
+  b.innerHTML=l.slice(0,8).map(function(o){return '<button type="button" class="chip" data-mt="'+esc(o.m)+'" title="Utilisé '+o.n+' fois">'+esc(o.m.length>34?o.m.slice(0,33)+'…':o.m)+'</button>'}).join('');
+}
+$('#tr-motifs').addEventListener('click',function(e){var c=e.target.closest('[data-mt]');if(!c)return;$('#tr-motif').value=c.dataset.mt;$('#tr-motif').focus()});
 /* calendrier mensuel des déplacements (v93) */
 function trCal(all){
   var m=TR.month,y=+m.slice(0,4),mo=+m.slice(5,7)-1,first=new Date(y,mo,1),n=new Date(y,mo+1,0).getDate(),off=(first.getDay()+6)%7,td=ymd(new Date()),cnt={};
@@ -4185,7 +4201,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v93';
+var APP_VER='v94';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
