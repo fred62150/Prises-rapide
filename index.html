@@ -816,6 +816,7 @@ details.pl-note[open]>summary>span{display:none}
         <div class="when"><label class="fld">Importance<select id="pf-imp"><option value="">Normale</option><option value="important">Important</option><option value="urgent">Urgent</option><option value="low">Faible</option></select></label><label class="fld">Échéance<input type="date" id="pf-due"></label></div>
         <div class="when"><label class="fld">Statut<select id="pf-st"><option value="">En cours</option><option value="wait">En attente</option><option value="susp">Suspendue</option></select></label><label class="fld" id="pf-stepw">Étape<select id="pf-step"></select></label></div>
         <div class="when"><label class="fld">Projet<select id="pf-proj"></select></label><label class="fld">Durée estimée<select id="pf-est"></select></label></div>
+        <div class="when"><label class="fld">Répéter (avec une échéance)<select id="pf-rep"></select></label></div>
         <div class="when" id="pf-more" hidden><label class="fld"><span id="pf-bl">Suspendue par</span><input id="pf-by" list="pl-dl" maxlength="120"></label><label class="fld"><span id="pf-dl">Reprise prévue</span><input type="date" id="pf-res"></label></div>
         <label class="fld" style="margin-top:10px">Notes<textarea class="edit" id="pf-notes" rows="2" maxlength="2000" placeholder="Détails, lien, contact…"></textarea></label>
         <p class="note err" id="pf-err" hidden style="margin:8px 0 0"></p>
@@ -1194,7 +1195,7 @@ body.fc-on{overflow:hidden}
 (function(){
 'use strict';
 var GROUPS=[['late','En retard'],['today','Aujourd’hui'],['tomorrow','Demain'],['later','Plus tard'],['none','Sans date']];
-var REPEATS=[['','Pas de répétition'],['daily','Chaque jour'],['weekdays','En semaine'],['weekly','Chaque semaine'],['monthly','Chaque mois'],['yearly','Chaque année']];
+var REPEATS=[['','Pas de répétition'],['daily','Chaque jour'],['weekdays','En semaine'],['weekly','Chaque semaine'],['monthly','Chaque mois'],['yearly','Chaque année'],['firstmon','Chaque 1er lundi du mois'],['eom','Chaque fin de mois']];
 var REM_DAY=[['','Aucun rappel'],['0','Le matin à 8 h'],['840','La veille à 18 h']];
 var REM=[['','Aucun rappel'],['0','À l’heure'],['10','10 min avant'],['30','30 min avant'],['60','1 h avant'],['1440','La veille']];
 var REG={
@@ -1405,6 +1406,8 @@ function nextDue(t){
     else if(t.repeat==='weekly')c=new Date(y,mo,d+7*k);
     else if(t.repeat==='monthly')c=clamp(y,mo+k);
     else if(t.repeat==='yearly')c=clamp(y+k,mo);
+    else if(t.repeat==='eom')c=new Date(y,mo+k,0);
+    else if(t.repeat==='firstmon'){c=new Date(y,mo+(k-1),1);c.setDate(1+((8-c.getDay())%7))}
     else if(t.repeat==='weekdays'){c=new Date(y,mo,d+k);var wd=c.getDay();if(wd===0||wd===6)continue}
     else return null;
     if(ymd(c)>td&&ymd(c)>orig)return ymd(c)+tail;
@@ -1659,9 +1662,14 @@ function toggleTask(t,id){
     S.open=null;
     if(!t.done){
       var upd={done:true,doneAt:Date.now()},nd=t.repeat&&t.due?nextDue(t):null;
-      if(nd){
+      var dupN=nd&&S.tasks.some(function(x){return x.id!==id&&!x.done&&x.text===t.text&&x.due===nd&&x.repeat===t.repeat&&!!x.pil===!!t.pil});
+      if(nd&&!dupN){
         var nid=newId();upd.next=nid;
-        guard(store.add({id:nid,text:t.text,done:false,star:!!t.star,imp:impOf(t),due:nd,remind:t.remind==null?null:t.remind,cat:t.cat||'',notes:t.notes||'',subs:(t.subs||[]).map(function(s){return {t:s.t,done:false}}),repeat:t.repeat,created:Date.now()}));
+        var nx0={id:nid,text:t.text,done:false,star:!!t.star,imp:impOf(t),due:nd,remind:t.remind==null?null:t.remind,cat:t.cat||'',notes:t.notes||'',subs:(t.subs||[]).map(function(s){return {t:s.t,done:false}}),repeat:t.repeat,created:Date.now()};
+        /* v90 : une action de Pilotage récurrente garde demandeur, porteur, projet, importance et durée ; sa suite repart « en cours » */
+        ['proj','est','req','owner'].forEach(function(k){if(t[k]!==undefined&&t[k]!==null&&t[k]!=='')nx0[k]=t[k]});
+        if(t.pil){nx0.pil=true;nx0.step='';nx0.st='';nx0.by='';nx0.resume=''}
+        guard(store.add(nx0));
         toast('Prochaine : '+whenLabel({due:nd}));
       }
       guard(store.patch(id,upd));
@@ -3841,6 +3849,7 @@ function plCard(t){
   if(t.req)meta.push(esc(t.req));
   if(t.owner)meta.push('Porteur : '+esc(t.owner));
   if(t.proj)meta.push('Projet : '+esc(t.proj));
+  if(t.repeat&&repLabel(t.repeat))meta.push('↻ '+esc(repLabel(t.repeat)));
   if(t.st==='susp'&&t.by)meta.push('Suspendue par : '+esc(t.by));
   if(t.st==='wait'&&t.by)meta.push('En attente de : '+esc(t.by));
   var id=esc(t.id),btn=function(a,l){return '<button type="button" class="mini" data-pa="'+a+'" data-id="'+id+'">'+l+'</button>'};
@@ -3954,6 +3963,7 @@ function plFormOpen(id){
   $('#pf-proj').innerHTML=projOptions(t&&t.proj||'');
   $('#pf-est').innerHTML=estOptions(t&&t.est||0);
   $('#pf-step').innerHTML=plSteps().map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>'}).join('');$('#pf-step').value=t?stepOf(t):'En cours';
+  $('#pf-rep').innerHTML=repOptions(t&&t.repeat||'');
   $('#pf-by').value=t&&t.by||'';
   $('#pf-res').value=t&&t.resume||'';
   $('#pf-notes').value=t&&t.notes||'';
@@ -3987,6 +3997,7 @@ $('#pl-form').addEventListener('submit',function(e){
   if((rq&&LL.req.indexOf(rq)<0)||(ow&&LL.own.indexOf(ow)<0))plSaveLists(rq&&LL.req.indexOf(rq)<0?LL.req.concat([rq]):LL.req,ow&&LL.own.indexOf(ow)<0?LL.own.concat([ow]):LL.own);
   var p={text:tx,req:rq,owner:ow,imp:$('#pf-imp').value,due:due,st:st,by:st?by:'',resume:st?res:'',notes:$('#pf-notes').value.trim(),pil:true,proj:$('#pf-proj').value,step:st?'':(($('#pf-step').value||'En cours')==='En cours'?'':$('#pf-step').value)};
   var pe=+$('#pf-est').value||0;if(pe>0||(t&&t.est))p.est=pe>0?pe:null;
+  var prp=$('#pf-rep').value;if(prp&&!p.due)p.due=ymd(new Date());if(prp||(t&&t.repeat))p.repeat=prp;
   S.pForm=null;$('#pl-form').hidden=true;
   if(t){guard(store.patch(t.id,p));toast('Action modifiée')}
   else{guard(store.add(Object.assign({done:false,star:false,imp:'',remind:null,cat:'',subs:[],repeat:'',created:Date.now()},p)));toast('Action ajoutée à Pilotage')}
@@ -4094,7 +4105,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v89';
+var APP_VER='v90';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
