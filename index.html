@@ -1279,6 +1279,23 @@ body.fc-on{overflow:hidden}
 .kb-board{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;-webkit-overflow-scrolling:touch;align-items:flex-start}
 .kb-col{flex:0 0 min(86%,310px);scroll-snap-align:start;display:flex;flex-direction:column;gap:8px;padding:8px;border:1px solid var(--line);border-radius:16px;background:var(--surface-2)}
 .kb-col.k-over{outline:2px dashed var(--accent);outline-offset:-3px}.kb-ch{margin:2px 4px;font-size:13px;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between}
+/* v99 : vue Tableau des tâches : toute la largeur sur ordinateur, colonnes égales ; iPhone : défilement avec accrochage et indice */
+.kb-board{scroll-padding-left:2px}
+@media (max-width:899px){
+  .kb-board{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);padding-right:28px;scroll-padding-right:28px}
+  .kb-board::after{content:'';flex:0 0 1px}
+}
+@media (min-width:900px){
+  .app:has(.panels[data-view="taches"][data-tv="board"]){max-width:none}
+  .panels[data-view="taches"][data-tv="board"]{grid-template-columns:minmax(0,1fr)}
+  .panels[data-view="taches"][data-tv="board"] .kb-board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(clamp(120px,calc(100% / var(--kn,3) - 14px),220px),1fr);scroll-snap-type:x proximity;overflow-x:auto}
+    .app:has(.panels[data-view="taches"][data-tv="board"]){padding-inline:8px}
+  .panels[data-view="taches"][data-tv="board"] .kb-col{flex:none;min-width:0}
+}
+.kb-col .ttext{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.kb-col .task:has(>.actions) .ttext,.kb-col .task:has(.editbox) .ttext{-webkit-line-clamp:unset;display:block}
+.kb-col .task .metarow{flex-wrap:wrap}
+.kb-col .task .metarow>*{flex:none;white-space:nowrap}
 .kb-e{margin:0 4px 6px;font-size:13px;color:var(--muted)}.kb-col .rows{margin:0}.kb-ed{display:flex;flex-direction:column;gap:8px;padding:12px}
 li.task[draggable=true]{cursor:grab}li.task.dragging{opacity:.4}
 .tgb{font:inherit;cursor:pointer;color:var(--accent)}
@@ -4412,7 +4429,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v98';
+var APP_VER='v99';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
@@ -5398,9 +5415,9 @@ function kbHtml(){
   var L=plLists(),ed='';
   if(KB.edit)ed='<div class="card kb-ed"><label class="fld">Statuts (un par ligne, dans l’ordre). « En cours » est toujours le premier.<textarea id="kb-st" rows="5" maxlength="600">'+esc((L.steps.length?L.steps:['En cours']).join('\n'))+'</textarea></label><p class="note" style="margin:0">Ce sont aussi les étapes de Pilotage. Retirer un statut ne supprime rien : ses tâches repassent « En cours ».</p><div class="actions" style="padding:0"><button type="button" class="mini primary" data-kb="save">Enregistrer</button><button type="button" class="mini" data-kb="cancel">Annuler</button></div></div>';
   return '<div class="kb"><div class="kb-bar"><span class="note" style="margin:0">'+(drag?'Glisse une tâche dans une colonne pour changer son statut.':'Dans les options d’une tâche : « Étape » change son statut.')+'</span><button type="button" class="mini" data-kb="edit">'+(KB.edit?'Fermer':'Modifier les statuts')+'</button></div>'+ed+
-    '<div class="kb-board">'+STEPS.map(function(n){return col(n,open.filter(function(t){return stepOf(t)===n}).sort(cmp),n)}).join('')+col('Terminées',done.slice(0,15),'__done',done.length)+'</div></div>';
+    '<div class="kb-board" style="--kn:'+(STEPS.length+1)+'">'+STEPS.map(function(n){return col(n,open.filter(function(t){return stepOf(t)===n}).sort(cmp),n)}).join('')+col('Terminées',done.slice(0,15),'__done',done.length)+'</div></div>';
 }
-function kvAfter(){var b=document.querySelector('#list .kb-board');if(b&&KB.sx)b.scrollLeft=KB.sx}
+function kvAfter(){try{$('#panels').dataset.tv=S.vmode==='board'?'board':''}catch(e){}document.querySelectorAll('#list .kb-col .ttext').forEach(function(x){x.title=x.textContent});var b=document.querySelector('#list .kb-board');if(b&&KB.sx)b.scrollLeft=KB.sx}
 function kvDrop(id,target){
   var t=S.tasks.find(function(x){return x.id===id});if(!t)return;
   if(target.day){
