@@ -286,6 +286,16 @@ details.setup summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 
 .trc-d.sel{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 .trc-d.has::after{content:'';position:absolute;bottom:5px;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--accent)}
 .trc-d.sel.has::after{background:var(--accent-fg)}
+.trow2{grid-template-columns:auto minmax(0,1fr) auto}
+.trck{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;margin:-6px 0 -6px -8px;cursor:pointer}
+.trck input{width:24px;height:24px;margin:0;accent-color:var(--add-fg);cursor:pointer}
+.trow2.paid .tt,.trow2.paid .metarow>*:not(.tg.paid),.trow2.paid .km{opacity:.5}
+.trow2.paid .tt{text-decoration:line-through;text-decoration-thickness:1px}
+.tg.paid{background:var(--add-bg);color:var(--add-fg);border-color:transparent}
+.trc-d.has.allpaid::after{background:var(--add-fg);box-shadow:0 0 0 2px var(--add-bg)}
+.trc-d.sel.has.allpaid::after{background:var(--add-bg);box-shadow:0 0 0 2px var(--add-fg)}
+.trc-leg{font-size:12px;color:var(--muted);margin:8px 0 0}
+.trc-leg i{display:inline-block;width:8px;height:8px;border-radius:50%;vertical-align:baseline;margin:0 3px 0 0}
 .trc-day{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
 .trc-day .trow2{padding-left:0;padding-right:0}
 .monthbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -754,6 +764,7 @@ details.pl-note[open]>summary>span{display:none}
       <div class="card trc" id="tr-cal">
         <div class="monthbar"><button type="button" class="mini" id="trc-prev" aria-label="Mois précédent">‹</button><strong id="trc-month"></strong><button type="button" class="mini" id="trc-next" aria-label="Mois suivant">›</button></div>
         <div class="trc-g" id="trc-grid" role="grid" aria-label="Calendrier des déplacements"></div>
+        <p class="trc-leg" id="trc-leg"><i style="background:var(--accent)"></i>trajets à saisir dans Chorus DT · <i style="background:var(--add-fg)"></i>tout est saisi</p>
         <div class="trc-day" id="trc-day" hidden></div>
       </div>
       <form class="card editor" id="tripform" autocomplete="off">
@@ -794,15 +805,20 @@ details.pl-note[open]>summary>span{display:none}
       <div class="card editor">
         <div class="monthbar"><button type="button" class="mini" id="tr-prev" aria-label="Mois précédent">‹</button><strong id="tr-month"></strong><button type="button" class="mini" id="tr-next" aria-label="Mois suivant">›</button></div>
         <p class="note" id="tr-sum" style="margin:0"></p>
+        <p class="note" id="tr-rest" style="margin:0;font-weight:600"></p>
         <div id="tr-list"></div>
         <div class="chips" style="margin:0"><button type="button" class="chip" id="tr-copy">Copier le mois (tableau)</button><button type="button" class="chip" id="tr-csv">Télécharger le mois (.csv)</button></div>
+        <div class="chips" style="margin:0"><button type="button" class="chip" id="tr-allpaid">Marquer tout le mois comme saisi dans Chorus DT</button><button type="button" class="chip" id="tr-nonepaid" hidden>Décocher tout le mois</button><button type="button" class="chip" id="tr-onlynew" aria-pressed="false">Exporter seulement « à saisir dans Chorus DT »</button></div>
       </div>
       <details class="card hist" id="tr-ov" open><summary id="tr-ov-s">Tous les trajets</summary><div class="editor">
         <div class="when"><label class="fld">Période<select id="tra-per"></select></label><label class="fld">Transport<select id="tra-mode"><option value="">Tous</option><option value="voiture">Voiture</option><option value="train">Train</option><option value="autre">Autre</option></select></label></div>
         <div class="when"><label class="fld">Motif<select id="tra-motif"></select></label><label class="fld">Recherche<input id="tra-q" type="search" placeholder="Lieu, motif…" maxlength="80"></label></div>
+        <div class="when"><label class="fld">Chorus DT<select id="tra-paid"><option value="">Tous</option><option value="no">À saisir</option><option value="yes">Saisis</option></select></label></div>
         <p class="note" id="tra-sum" style="margin:0"></p>
+        <p class="note" id="tra-rest" style="margin:0;font-weight:600"></p>
         <div id="tra-list"></div>
         <div class="chips" style="margin:0"><button type="button" class="chip" id="tra-more" hidden>Afficher la suite</button><button type="button" class="chip" id="tra-csv">Télécharger cette sélection (.csv)</button><button type="button" class="chip" id="tra-reset">Effacer les filtres</button></div>
+        <div class="chips" style="margin:0"><button type="button" class="chip" id="tra-allpaid">Marquer cette sélection comme saisie dans Chorus DT</button><button type="button" class="chip" id="tra-onlynew" aria-pressed="false">Exporter seulement « à saisir dans Chorus DT »</button></div>
       </div></details>
       <details class="card hist"><summary id="tr-rsum">Distances mémorisées</summary><div class="editor" id="tr-routes"></div></details>
     </section>
@@ -2967,7 +2983,7 @@ function trReset(){
 function trRowHtml(t){
     var d=new Date(+t.date.slice(0,4),+t.date.slice(5,7)-1,+t.date.slice(8,10)).toLocaleDateString('fr-FR',t.date.slice(0,4)===ymd(new Date()).slice(0,4)?{weekday:'short',day:'numeric',month:'short'}:{weekday:'short',day:'numeric',month:'short',year:'numeric'});
     var open=TR.open===t.id;
-    return '<div class="trow2" data-id="'+esc(t.id)+'"><div><div class="tt">'+esc(t.from)+(t.ar?' ⇄ ':' → ')+esc(t.to)+'</div><div class="metarow"><span class="meta">'+esc(d)+' · '+esc(MODES[t.mode]||'')+'</span>'+(t.cat?'<span class="tg '+esc(t.cat)+'">'+(t.cat==='pro'?'Pro':'Perso')+'</span>':'')+(t.meal?'<span class="tg">🍽 '+(t.meal==='adm'?'Admin.':'Ext.')+(t.mealN>1?' ×'+t.mealN:'')+'</span>':'')+(t.motif?'<span class="meta">'+esc(t.motif)+'</span>':'')+'</div></div>'+
+    return '<div class="trow2'+(t.paid?' paid':'')+'" data-id="'+esc(t.id)+'"><label class="trck" title="Saisi dans Chorus DT"><input type="checkbox" data-ta="paid" aria-label="Saisi dans Chorus DT : '+esc(t.from)+' '+esc(t.to)+' '+esc(t.date)+'"'+(t.paid?' checked':'')+'></label><div><div class="tt">'+esc(t.from)+(t.ar?' ⇄ ':' → ')+esc(t.to)+'</div><div class="metarow"><span class="meta">'+esc(d)+' · '+esc(MODES[t.mode]||'')+'</span>'+(t.paid?'<span class="tg paid" title="Saisi dans Chorus DT">✓ Chorus DT</span>':'')+(t.cat?'<span class="tg '+esc(t.cat)+'">'+(t.cat==='pro'?'Pro':'Perso')+'</span>':'')+(t.meal?'<span class="tg">🍽 '+(t.meal==='adm'?'Admin.':'Ext.')+(t.mealN>1?' ×'+t.mealN:'')+'</span>':'')+(t.motif?'<span class="meta">'+esc(t.motif)+'</span>':'')+'</div></div>'+
       '<button type="button" class="mini" data-ta="more" aria-expanded="'+open+'"><span class="km">'+(t.mode==='train'?(t.price?euro(t.price):'—'):(t.km?kmFmt(tripTotal(t)):'—'))+'</span></button>'+
       (open?'<div class="actions"><button type="button" class="mini" data-ta="edit">Modifier</button><button type="button" class="mini" data-ta="dup">Refaire aujourd’hui</button><button type="button" class="mini danger" data-ta="del">'+(TR.confirmDel===t.id?'Confirmer la suppression':'Supprimer')+'</button></div>':'')+'</div>';
 }
@@ -2991,6 +3007,7 @@ function renderTrips(){
   var bil=0,me=0,ma=0;list.forEach(function(t){if(t.mode==='train')bil+=+t.price||0;if(t.meal==='ext')me+=t.mealN||1;if(t.meal==='adm')ma+=t.mealN||1});
   $('#tr-sum').textContent=list.length?list.length+' trajet'+(list.length>1?'s':'')+' · '+kmFmt(tot)+(pro&&pro!==tot?' (Pro : '+kmFmt(pro)+')':'')+(bil?' · Billets : '+euro(bil):'')+(me?' · Repas ext. : '+me:'')+(ma?' · Repas admin. : '+ma:''):'Aucun trajet ce mois-ci.';
   $('#tr-list').innerHTML=list.map(trRowHtml).join('');
+  try{trPaidUi(all,list)}catch(e){}
   // distances mémorisées
   $('#tr-rsum').textContent='Distances mémorisées ('+rs.length+')';
   $('#tr-routes').innerHTML=rs.length?'<p class="note" style="margin:0">Distance aller, réutilisée automatiquement. Modifie-la ici si besoin.</p>'+rs.slice().sort(function(a,b){return placeN(a.a)<placeN(b.a)?-1:1}).map(function(r){
@@ -3051,6 +3068,7 @@ $('#tr-favs').addEventListener('click',function(e){
 function trListClick(e){
   var a=e.target.closest('[data-ta]');if(!a)return;var row=a.closest('.trow2'),t=trips().find(function(x){return x.id===row.dataset.id});if(!t)return;
   var k=a.dataset.ta;
+  if(k==='paid'){TR.confirmAll=null;trSetPaid([t],!t.paid);return}
   if(k==='more'){TR.open=TR.open===t.id?null:t.id;TR.confirmDel=null;renderTrips();return}
   if(k==='edit'||k==='dup'){
     TR.edit=k==='edit'?t.id:null;TR.auto=false;
@@ -3069,7 +3087,7 @@ $('#tr-routes').addEventListener('change',function(e){
   if(km>0){guard(store.patch(row.dataset.id,{km:km}));toast('Distance mise à jour')}
 });
 $('#tr-routes').addEventListener('click',function(e){var b=e.target.closest('[data-ra=del]');if(b){guard(store.del(b.closest('.rt').dataset.id))}});
-function trMonthStep(n){var y=+TR.month.slice(0,4),m=+TR.month.slice(5,7)-1+n,d=new Date(y,m,1);TR.month=ymd(d).slice(0,7);TR.open=null;renderTrips()}
+function trMonthStep(n){var y=+TR.month.slice(0,4),m=+TR.month.slice(5,7)-1+n,d=new Date(y,m,1);TR.month=ymd(d).slice(0,7);TR.open=null;TR.confirmAll=null;renderTrips()}
 $('#tr-prev').addEventListener('click',function(){trMonthStep(-1)});$('#tr-next').addEventListener('click',function(){trMonthStep(1)});
 /* motifs mémorisés (v94) : calculés à partir des trajets existants, aucune ressaisie */
 function trMotifList(all){
@@ -3087,13 +3105,13 @@ $('#tr-motifs').addEventListener('click',function(e){var c=e.target.closest('[da
 /* calendrier mensuel des déplacements (v93) */
 function trCal(all){
   var m=TR.month,y=+m.slice(0,4),mo=+m.slice(5,7)-1,first=new Date(y,mo,1),n=new Date(y,mo+1,0).getDate(),off=(first.getDay()+6)%7,td=ymd(new Date()),cnt={};
-  all.forEach(function(t){if((t.date||'').slice(0,7)===m){cnt[t.date]=(cnt[t.date]||0)+1}});
+  var pc={};all.forEach(function(t){if((t.date||'').slice(0,7)===m){cnt[t.date]=(cnt[t.date]||0)+1;if(t.paid)pc[t.date]=(pc[t.date]||0)+1}});
   var lab=first.toLocaleDateString('fr-FR',{month:'long',year:'numeric'});$('#trc-month').textContent=lab.charAt(0).toUpperCase()+lab.slice(1);
   var h=['L','M','M','J','V','S','D'].map(function(w){return '<div class="trc-w" aria-hidden="true">'+w+'</div>'}).join(''),i;
   for(i=0;i<off;i++)h+='<span class="trc-d out" aria-hidden="true"></span>';
   for(i=1;i<=n;i++){
     var key=m+'-'+(i<10?'0':'')+i,c=cnt[key]||0;
-    h+='<button type="button" class="trc-d'+(c?' has':'')+(key===td?' today':'')+(key===TR.day?' sel':'')+'" data-d="'+key+'" aria-label="'+i+' '+esc(lab)+(c?', '+c+' trajet'+(c>1?'s':''):', aucun trajet')+'"'+(key===TR.day?' aria-pressed="true"':'')+'>'+i+'</button>';
+    h+='<button type="button" class="trc-d'+(c?' has':'')+(c&&pc[key]===c?' allpaid':'')+(key===td?' today':'')+(key===TR.day?' sel':'')+'" data-d="'+key+'" aria-label="'+i+' '+esc(lab)+(c?', '+c+' trajet'+(c>1?'s':'')+(pc[key]===c?', tous saisis dans Chorus DT':pc[key]?', '+pc[key]+' saisi'+(pc[key]>1?'s':'')+' dans Chorus DT':''):', aucun trajet')+'"'+(key===TR.day?' aria-pressed="true"':'')+'>'+i+'</button>';
   }
   $('#trc-grid').innerHTML=h;
   var box=$('#trc-day');
@@ -3115,11 +3133,11 @@ $('#trc-day').addEventListener('click',function(e){
   if(e.target.closest('[data-trc=new]')){if(!TR.edit)$('#tr-date').value=TR.day;$('#tripform').scrollIntoView({behavior:'smooth',block:'start'});try{$('#tr-from').focus({preventScroll:true})}catch(x){}}
 });
 function trRows(){
-  return trips().filter(function(t){return (t.date||'').slice(0,7)===TR.month}).sort(function(a,b){return a.date<b.date?-1:1}).map(function(t){
-    return [t.date.split('-').reverse().join('/'),t.from,t.to,t.ar?'Aller-retour':'Aller simple',String(t.km||0).replace('.',','),String(tripTotal(t)).replace('.',','),MODES[t.mode]||'',t.cat==='pro'?'Pro':t.cat==='perso'?'Perso':'',t.mode==='train'&&t.price?String(t.price).replace('.',','):'',t.meal?(t.meal==='adm'?'Administratif':'Extérieur'):'',t.meal?String(t.mealN||1):'',t.motif||''];
+  return trips().filter(function(t){return (t.date||'').slice(0,7)===TR.month&&!(TRX.only&&t.paid)}).sort(function(a,b){return a.date<b.date?-1:1}).map(function(t){
+    return [t.date.split('-').reverse().join('/'),t.from,t.to,t.ar?'Aller-retour':'Aller simple',String(t.km||0).replace('.',','),String(tripTotal(t)).replace('.',','),MODES[t.mode]||'',t.cat==='pro'?'Pro':t.cat==='perso'?'Perso':'',t.mode==='train'&&t.price?String(t.price).replace('.',','):'',t.meal?(t.meal==='adm'?'Administratif':'Extérieur'):'',t.meal?String(t.mealN||1):'',t.motif||'',t.paid?'oui':'non'];
   });
 }
-var TR_HEAD=['Date','Départ','Arrivée','Trajet','Km aller','Km total','Transport','Catégorie','Prix billets (€)','Repas','Nb repas','Motif'];
+var TR_HEAD=['Date','Départ','Arrivée','Trajet','Km aller','Km total','Transport','Catégorie','Prix billets (€)','Repas','Nb repas','Motif','Saisi Chorus DT'];
 $('#tr-copy').addEventListener('click',function(){
   var rows=trRows();if(!rows.length){toast('Aucun trajet ce mois-ci.');return}
   copyText([TR_HEAD].concat(rows).map(function(r){return r.map(function(c){return String(c).replace(/[\t\n]/g,' ')}).join('\t')}).join('\n'));
@@ -3130,8 +3148,45 @@ $('#tr-csv').addEventListener('click',function(){
   var url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');
   a.href=url;a.download='trajets-'+TR.month+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},4000);
 });
+/* suivi « saisi dans Chorus DT » (v100) : champs facultatifs paid / paidAt, enregistrés via store.patch comme une édition */
+var TRX={only:false};
+function trRest(l){var n=0,km=0;l.forEach(function(t){if(!t.paid){n++;km+=tripTotal(t)}});return {n:n,km:km}}
+function trRestTxt(r,pre){return pre+r.n+' trajet'+(r.n>1?'s':'')+' · '+kmFmt(r.km)+' restent à saisir dans Chorus DT'}
+function trSetPaid(list,val){
+  var at=val?new Date().toISOString():'',c=0;
+  list.forEach(function(t){if(!!t.paid!==val){guard(store.patch(t.id,{paid:val,paidAt:at}));c++}});
+  return c;
+}
+function trPaidUi(all,list){
+  var r=trRest(list),t=trRest(all),np=list.filter(function(x){return x.paid}).length;
+  $('#tr-rest').textContent=list.length?trRestTxt(r,'Ce mois : ')+(all.length!==list.length?' (total : '+t.n+' trajet'+(t.n>1?'s':'')+' · '+kmFmt(t.km)+')':''):'';
+  var b=$('#tr-allpaid'),z=$('#tr-nonepaid');
+  b.hidden=!list.length;b.disabled=!r.n;
+  b.textContent=TR.confirmAll==='m'?'Confirmer : marquer '+r.n+' trajet'+(r.n>1?'s':'')+' comme saisi'+(r.n>1?'s':'')+' dans Chorus DT':'Marquer tout le mois comme saisi dans Chorus DT';
+  z.hidden=!np;z.textContent=TR.confirmAll==='z'?'Confirmer : remettre '+np+' trajet'+(np>1?'s':'')+' à saisir':'Décocher tout le mois';
+  $('#tr-onlynew').setAttribute('aria-pressed',String(TRX.only));$('#tra-onlynew').setAttribute('aria-pressed',String(TRX.only));
+}
+function trOvPaidUi(all,l){
+  var t=trRest(all),r=trRest(l);
+  $('#tra-rest').textContent=trRestTxt(t,'Total : ')+(l.length!==all.length?' · Sélection : '+r.n+' à saisir ('+kmFmt(r.km)+')':'');
+  var b=$('#tra-allpaid');b.disabled=!r.n;
+  b.textContent=TR.confirmAll==='o'?'Confirmer : marquer '+r.n+' trajet'+(r.n>1?'s':'')+' comme saisi'+(r.n>1?'s':'')+' dans Chorus DT':'Marquer cette sélection comme saisie dans Chorus DT';
+}
+$('#tr-allpaid').addEventListener('click',function(){
+  if(TR.confirmAll!=='m'){TR.confirmAll='m';renderTrips();return}
+  TR.confirmAll=null;var l=trips().filter(function(t){return (t.date||'').slice(0,7)===TR.month});var c=trSetPaid(l,true);toast(c+' trajet'+(c>1?'s':'')+' marqué'+(c>1?'s':'')+' saisi'+(c>1?'s':'')+' dans Chorus DT');renderTrips();
+});
+$('#tr-nonepaid').addEventListener('click',function(){
+  if(TR.confirmAll!=='z'){TR.confirmAll='z';renderTrips();return}
+  TR.confirmAll=null;var l=trips().filter(function(t){return (t.date||'').slice(0,7)===TR.month});var c=trSetPaid(l,false);toast(c+' trajet'+(c>1?'s':'')+' remis à saisir');renderTrips();
+});
+$('#tra-allpaid').addEventListener('click',function(){
+  if(TR.confirmAll!=='o'){TR.confirmAll='o';renderTrips();return}
+  TR.confirmAll=null;var c=trSetPaid(trOvFilter(trips()),true);toast(c+' trajet'+(c>1?'s':'')+' marqué'+(c>1?'s':'')+' saisi'+(c>1?'s':'')+' dans Chorus DT');renderTrips();
+});
+['#tr-onlynew','#tra-onlynew'].forEach(function(id){$(id).addEventListener('click',function(){TRX.only=!TRX.only;renderTrips()})});
 /* vue d'ensemble de tous les trajets (v95) */
-var TRA={per:'',mode:'',motif:'',q:'',lim:100};
+var TRA={per:'',mode:'',motif:'',q:'',lim:100,paid:''};
 function trOvSel(all){
   var pers={},ys={};all.forEach(function(t){var d=t.date||'';if(d.length>=7){pers[d.slice(0,7)]=1;ys[d.slice(0,4)]=1}});
   var h='<option value="">Toutes les périodes</option>'+Object.keys(ys).sort().reverse().map(function(y){return '<option value="y:'+y+'">Année '+y+'</option>'}).join('')+
@@ -3139,7 +3194,7 @@ function trOvSel(all){
   $('#tra-per').innerHTML=h;$('#tra-per').value=TRA.per;if($('#tra-per').value!==TRA.per){TRA.per='';$('#tra-per').value=''}
   var ml=trMotifList(all),hm='<option value="">Tous les motifs</option><option value="__none">Sans motif</option>'+ml.map(function(o){return '<option value="'+esc(placeN(o.m))+'">'+esc(o.m)+' ('+o.n+')</option>'}).join('');
   $('#tra-motif').innerHTML=hm;$('#tra-motif').value=TRA.motif;if($('#tra-motif').value!==TRA.motif){TRA.motif='';$('#tra-motif').value=''}
-  $('#tra-mode').value=TRA.mode;
+  $('#tra-mode').value=TRA.mode;$('#tra-paid').value=TRA.paid;
 }
 function trOvFilter(all){
   var q=placeN(TRA.q);
@@ -3147,6 +3202,7 @@ function trOvFilter(all){
     var d=t.date||'';
     if(TRA.per){if(TRA.per.charAt(0)==='y'){if(d.slice(0,4)!==TRA.per.slice(2))return false}else if(d.slice(0,7)!==TRA.per.slice(2))return false}
     if(TRA.mode&&(t.mode||'voiture')!==TRA.mode)return false;
+    if(TRA.paid==='yes'&&!t.paid)return false;if(TRA.paid==='no'&&t.paid)return false;
     if(TRA.motif){var k=placeN(t.motif);if(TRA.motif==='__none'?!!k:k!==TRA.motif)return false}
     if(q&&placeN([t.from,t.to,t.motif,MODES[t.mode]||''].join(' ')).indexOf(q)<0)return false;
     return true;
@@ -3159,18 +3215,19 @@ function trOvList(all){
   $('#tra-list').innerHTML=l.slice(0,TRA.lim).map(trRowHtml).join('');
   $('#tra-more').hidden=l.length<=TRA.lim;if(l.length>TRA.lim)$('#tra-more').textContent='Afficher la suite ('+(l.length-TRA.lim)+' de plus)';
   $('#tr-ov-s').textContent='Tous les trajets ('+all.length+')';
+  try{trOvPaidUi(all,l)}catch(e){}
   return l;
 }
 function trOv(all){trOvSel(all);trOvList(all)}
-function trOvChange(){TRA.per=$('#tra-per').value;TRA.mode=$('#tra-mode').value;TRA.motif=$('#tra-motif').value;TRA.lim=100;TR.open=null;trOvList(trips())}
-['#tra-per','#tra-mode','#tra-motif'].forEach(function(id){$(id).addEventListener('change',trOvChange)});
+function trOvChange(){TRA.per=$('#tra-per').value;TRA.mode=$('#tra-mode').value;TRA.paid=$('#tra-paid').value;TRA.motif=$('#tra-motif').value;TRA.lim=100;TR.open=null;trOvList(trips())}
+['#tra-per','#tra-mode','#tra-motif','#tra-paid'].forEach(function(id){$(id).addEventListener('change',trOvChange)});
 $('#tra-q').addEventListener('input',function(){TRA.q=this.value;TRA.lim=100;trOvList(trips())});
 $('#tra-more').addEventListener('click',function(){TRA.lim+=100;trOvList(trips())});
-$('#tra-reset').addEventListener('click',function(){TRA.per='';TRA.mode='';TRA.motif='';TRA.q='';TRA.lim=100;$('#tra-q').value='';trOv(trips())});
+$('#tra-reset').addEventListener('click',function(){TRA.per='';TRA.mode='';TRA.paid='';TRA.motif='';TRA.q='';TRA.lim=100;$('#tra-q').value='';trOv(trips())});
 $('#tra-list').addEventListener('click',trListClick);
 $('#tra-csv').addEventListener('click',function(){
-  var l=trOvFilter(trips());if(!l.length){toast('Aucun trajet à exporter.');return}
-  var rows=l.slice().sort(function(a,b){return a.date<b.date?-1:1}).map(function(t){return [t.date.split('-').reverse().join('/'),t.from,t.to,t.ar?'Aller-retour':'Aller simple',String(t.km||0).replace('.',','),String(tripTotal(t)).replace('.',','),MODES[t.mode]||'',t.cat==='pro'?'Pro':t.cat==='perso'?'Perso':'',t.mode==='train'&&t.price?String(t.price).replace('.',','):'',t.meal?(t.meal==='adm'?'Administratif':'Extérieur'):'',t.meal?String(t.mealN||1):'',t.motif||'']});
+  var l=trOvFilter(trips()).filter(function(t){return !(TRX.only&&t.paid)});if(!l.length){toast('Aucun trajet à exporter.');return}
+  var rows=l.slice().sort(function(a,b){return a.date<b.date?-1:1}).map(function(t){return [t.date.split('-').reverse().join('/'),t.from,t.to,t.ar?'Aller-retour':'Aller simple',String(t.km||0).replace('.',','),String(tripTotal(t)).replace('.',','),MODES[t.mode]||'',t.cat==='pro'?'Pro':t.cat==='perso'?'Perso':'',t.mode==='train'&&t.price?String(t.price).replace('.',','):'',t.meal?(t.meal==='adm'?'Administratif':'Extérieur'):'',t.meal?String(t.mealN||1):'',t.motif||'',t.paid?'oui':'non']});
   var csv='\ufeff'+[TR_HEAD].concat(rows).map(function(r){return r.map(function(c){c=String(c);return /[;"\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(';')}).join('\r\n');
   var url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');
   a.href=url;a.download='trajets-selection.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},4000);
@@ -4429,7 +4486,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v99';
+var APP_VER='v100';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
