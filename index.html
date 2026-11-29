@@ -1149,6 +1149,15 @@ details.pl-note[open]>summary>span{display:none}
 .lk-row{display:flex;gap:8px;overflow-x:auto;padding:2px 0}
 .lk-row .lk-chip{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 8px;border-radius:22px;border:1px solid var(--line);background:var(--surface);color:inherit;text-decoration:none;font-weight:600;font-size:14px}
 .lk-row .lk-chip .lk-ic{width:30px;height:30px;border-radius:50%}
+.lk-fc{flex:none;display:inline-flex;align-items:center;gap:2px}
+.lk-fc .lk-chip{padding-right:12px}
+.lk-fc .lk-tag{font-weight:500;font-size:11px;color:var(--muted);margin-left:2px}
+.lk-fc .lk-cp{flex:none;width:40px;height:40px;min-height:40px;padding:0;justify-content:center;border-radius:50%}
+.lk-row.wrap{flex-wrap:wrap;overflow:visible}
+.lk-all{flex:none;min-height:44px}
+.vz-top .vz-st{flex:none;width:44px;height:44px;min-height:44px;padding:0;justify-content:center;border-radius:50%}
+.vz-st svg{width:22px;height:22px}
+.vz-st[aria-pressed="true"]{color:var(--star)}
 .vz{padding:12px;margin:8px 0;display:flex;flex-direction:column;gap:8px}
 .vz-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .vz-h h3{margin:0;font:600 15px var(--font-display)}
@@ -3339,12 +3348,20 @@ function lkTile(l){
     '<div class="lk-act"><button type="button" class="mini" data-la="fav" aria-pressed="'+fav+'" aria-label="'+(fav?'Retirer des favoris':'Mettre en favori')+'" title="Favori">'+IC.star(fav)+'</button><button type="button" class="mini" data-la="edit">Modifier</button><button type="button" class="mini danger" data-la="del">'+(LK.confirmDel===l.id?'Confirmer':'Supprimer')+'</button></div></div>';
 }
 /* rangée de liens favoris dans « Aujourd'hui » (v98) */
+var FVR={all:false};
+function lkKind(l){var c=String(l.cat||'').trim().toLowerCase();return c==='visio'?'Visio':c==='docs'?'Docs':c==='grist'?'Grist':''}
 function renderTbLinks(){
   var b=$('#tb-links');if(!b)return;
-  var f=links().filter(function(l){return l.fav&&linkCheck(l.url).ok}).sort(function(x,y){return (x.created||0)-(y.created||0)});
+  /* pas de doublon avec les pastilles fixes Docs / Grist / Visio (adresse d'accueil exacte) */
+  var f=links().filter(function(l){return l.fav&&linkCheck(l.url).ok&&!VZ_SVC.some(function(x){return lkSame(x.url,l.url)})}).sort(function(x,y){return (x.created||0)-(y.created||0)});
   b.hidden=!f.length;
-  b.innerHTML=f.map(function(l){var c=linkCheck(l.url);return '<a class="lk-chip" href="'+esc(c.url)+'" target="_blank" rel="noopener noreferrer"><span class="lk-ic">'+lkIcon(l.icon,16)+'</span>'+esc(l.name||linkHost(c.url))+'</a>'}).join('');
+  b.classList.toggle('wrap',!!FVR.all&&f.length>4);
+  b.innerHTML=f.map(function(l){var c=linkCheck(l.url),k=lkKind(l),ic=k==='Visio'?'video':k==='Docs'?'doc':k==='Grist'?'table':l.icon;return '<span class="lk-fc" data-id="'+esc(l.id)+'"><a class="lk-chip" href="'+esc(c.url)+'" target="_blank" rel="noopener noreferrer"><span class="lk-ic">'+lkIcon(ic,16)+'</span>'+esc(l.name||linkHost(c.url))+(k?'<span class="lk-tag">'+k+'</span>':'')+'</a><button type="button" class="mini lk-cp" data-fcopy="1" aria-label="Copier l’adresse de '+esc(l.name||linkHost(c.url))+'" title="Copier l’adresse">⧉</button></span>'}).join('')+(f.length>4?'<button type="button" class="mini lk-all" data-fall="1">'+(FVR.all?'Réduire':'Voir tout ('+f.length+')')+'</button>':'');
 }
+(function(){var b=$('#tb-links');if(!b)return;b.addEventListener('click',function(e){
+  var a=e.target.closest('[data-fall]');if(a){FVR.all=!FVR.all;renderTbLinks();return}
+  var c=e.target.closest('[data-fcopy]');if(!c)return;var w=c.closest('[data-id]'),l=w&&links().find(function(x){return x.id===w.dataset.id});if(l)vzCopy(l.url,c);
+})})();
 function renderLinks(){
   try{renderTbLinks()}catch(e){}
   try{renderVisios()}catch(e){}
@@ -3407,7 +3424,7 @@ function vzCopy(txt,btn){
 }
 function vzRow(l){
   var T=VZT[VZ.tab],c=linkCheck(l.url),n=l.name||linkHost(l.url)||T.one,o=VZ.menu===l.id;
-  return '<div class="vz-r" data-id="'+esc(l.id)+'"><div class="vz-top"><span class="lk-ic">'+lkIcon(T.other&&LK_ICONS[l.icon]?l.icon:T.icon,20)+'</span><div class="vz-n">'+esc(n)+(l.note?'<small>'+esc(l.note)+'</small>':'')+(c.ok&&c.local?'<small><span class="lk-loc">local</span></small>':'')+(c.ok?'':'<small>adresse non valide : modifie cet élément</small>')+'</div></div>'+
+  return '<div class="vz-r" data-id="'+esc(l.id)+'"><div class="vz-top"><span class="lk-ic">'+lkIcon(T.other&&LK_ICONS[l.icon]?l.icon:T.icon,20)+'</span><div class="vz-n">'+esc(n)+(l.note?'<small>'+esc(l.note)+'</small>':'')+(c.ok&&c.local?'<small><span class="lk-loc">local</span></small>':'')+(c.ok?'':'<small>adresse non valide : modifie cet élément</small>')+'</div><button type="button" class="mini vz-st" data-va="fav" aria-pressed="'+(!!l.fav)+'" aria-label="'+(l.fav?'Retirer des favoris':'Mettre en favori')+'" title="Favori">'+IC.star(!!l.fav)+'</button></div>'+
     '<div class="vz-act">'+(c.ok?'<a class="mini primary" href="'+esc(c.url)+'" target="_blank" rel="noopener noreferrer">'+T.open+'</a><button type="button" class="mini" data-va="copy">Copier</button><button type="button" class="mini" data-va="copyn">Copier avec le nom</button>':'')+
     '<button type="button" class="mini" data-va="menu" aria-expanded="'+o+'" aria-label="Plus d’actions">⋯</button></div>'+
     (o?'<div class="vz-more"><button type="button" class="mini" data-va="edit">Modifier</button><button type="button" class="mini danger" data-va="del">'+(VZ.confirmDel===l.id?'Confirmer la suppression':'Supprimer')+'</button></div>':'')+'</div>';
@@ -3416,7 +3433,7 @@ function vzForm(){
   var T=VZT[VZ.tab],l=VZ.edit&&links().find(function(x){return x.id===VZ.edit});
   return '<form class="vz-f" id="vz-form" autocomplete="off"><label class="fld">Adresse (http:// ou https://)<input id="vz-url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="500" placeholder="'+esc(T.ph)+'" value="'+esc(l?l.url||'':'')+'"></label>'+
     '<label class="fld">Nom<input id="vz-name" maxlength="60" placeholder="'+esc(T.nph)+'" value="'+esc(l?l.name||'':'')+'"></label>'+
-    '<label class="fld">Note (facultatif)<input id="vz-note" maxlength="120" placeholder="'+esc(T.notph)+'" value="'+esc(l?l.note||'':'')+'"></label>'+(T.other?'<label class="fld vz-fav" style="flex-direction:row;align-items:center;gap:10px;min-height:44px"><input type="checkbox" id="vz-fav" style="width:22px;height:22px;flex:none"'+(l&&l.fav?' checked':'')+'><span>⭐ Mettre en favori (rangée du haut)</span></label>':'')+
+    '<label class="fld">Note (facultatif)<input id="vz-note" maxlength="120" placeholder="'+esc(T.notph)+'" value="'+esc(l?l.note||'':'')+'"></label>'+('<label class="fld vz-fav" style="flex-direction:row;align-items:center;gap:10px;min-height:44px"><input type="checkbox" id="vz-fav" style="width:22px;height:22px;flex:none"'+(l&&l.fav?' checked':'')+'><span>⭐ Mettre en favori (rangée du haut)</span></label>')+
     '<p class="note err" id="vz-err" hidden style="margin:0"></p><div class="actions"><button type="submit" class="mini primary">'+(l?'Mettre à jour':'Enregistrer')+'</button><button type="button" class="mini" id="vz-cancel">Annuler</button></div></form>';
 }
 function renderVisios(){
@@ -3450,9 +3467,9 @@ function vzClose(){VZ.form=false;VZ.edit=null;renderVisios()}
     var T=VZT[VZ.tab],c=linkCheck($('#vz-url').value),er=$('#vz-err');
     if(!c.ok){er.textContent=linkApplyFix($('#vz-url'),c);er.hidden=false;$('#vz-url').focus();return}
     var d={link:true,name:$('#vz-name').value.trim().slice(0,60)||vzGuess(c.url)||T.catName,url:c.url,note:$('#vz-note').value.trim().slice(0,120)};
-    if(T.other&&$('#vz-fav'))d.fav=$('#vz-fav').checked;
+    if($('#vz-fav'))d.fav=$('#vz-fav').checked;
     if(VZ.edit){guard(store.patch(VZ.edit,d));toast('Modifié'+(c.warn?' · '+LK_WARN:''),c.warn?3500:undefined)}
-    else{d.cat=T.other?vzOtherCat():T.catName;d.icon=T.icon;if(!T.other)d.fav=false;d.created=Date.now();store.addStyle(d);toast('Ajouté'+(c.warn?' · '+LK_WARN:''),c.warn?3500:undefined)}
+    else{d.cat=T.other?vzOtherCat():T.catName;d.icon=T.icon;if(!$('#vz-fav'))d.fav=false;d.created=Date.now();store.addStyle(d);toast('Ajouté'+(c.warn?' · '+LK_WARN:''),c.warn?3500:undefined)}
     VZ.form=false;VZ.edit=null;renderVisios();try{renderLinks()}catch(x){}try{renderTbLinks()}catch(x){}
   });
   b.addEventListener('click',function(e){
@@ -3462,6 +3479,7 @@ function vzClose(){VZ.form=false;VZ.edit=null;renderVisios()}
     if(k==='add'){vzOpenForm(null);return}
     if(k==='all'){VZ.all[VZ.tab]=!VZ.all[VZ.tab];renderVisios();return}
     var r=x.closest('[data-id]'),l=r&&links().find(function(y){return y.id===r.dataset.id});if(!l)return;
+    if(k==='fav'){guard(store.patch(l.id,{fav:!l.fav})).then(function(){renderVisios();try{renderLinks()}catch(y){}try{renderTbLinks()}catch(y){}});return}
     if(k==='copy'){vzCopy(l.url,x);return}
     if(k==='copyn'){vzCopy((l.name||vzGuess(l.url))+' : '+l.url+(l.note?' ('+l.note+')':''),x);return}
     if(k==='menu'){VZ.menu=VZ.menu===l.id?null:l.id;VZ.confirmDel=null;renderVisios();return}
@@ -4616,7 +4634,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v104';
+var APP_VER='v105';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
