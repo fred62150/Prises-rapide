@@ -862,6 +862,7 @@ details.pl-note[open]>summary>span{display:none}
         <div class="when"><label class="fld">Répéter (avec une échéance)<select id="pf-rep"></select></label></div>
         <div class="when" id="pf-more" hidden><label class="fld"><span id="pf-bl">Suspendue par</span><input id="pf-by" list="pl-dl" maxlength="120"></label><label class="fld"><span id="pf-dl">Reprise prévue</span><input type="date" id="pf-res"></label></div>
         <label class="fld" style="margin-top:10px">Notes<textarea class="edit" id="pf-notes" rows="2" maxlength="2000" placeholder="Détails, lien, contact…"></textarea></label>
+        <label class="fld">Lien (facultatif, https://)<input id="pf-lien" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="500" placeholder="https://…"></label>
         <p class="note err" id="pf-err" hidden style="margin:8px 0 0"></p>
         <div class="actions" style="margin-top:10px"><button type="submit" class="mini primary">Enregistrer</button><button type="button" class="mini" id="pf-cancel">Annuler</button><button type="button" class="mini" id="pf-back" hidden>Renvoyer aux tâches</button></div>
       </form>
@@ -921,6 +922,7 @@ details.pl-note[open]>summary>span{display:none}
             <label class="fld">Format<select id="mt-fmt"><option value="complet">Compte rendu complet</option><option value="court">Synthèse courte</option><option value="mail">Mail de synthèse</option></select></label>
           </div>
           <label class="fld">Modèle de compte rendu<select id="mt-tpl"><option value="">Standard</option><option value="comite">Comité</option><option value="projet">Point projet</option><option value="direction">Réunion avec la direction (courte)</option></select></label>
+          <label class="fld">Lien (facultatif, https://)<input id="mt-lien" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="500" placeholder="https://… (Visio, Docs…)"></label><div id="mt-lien-o" class="chips" style="margin:0" hidden></div>
           <label class="fld">Participants (facultatif)<input id="mt-people" maxlength="300" placeholder="Noms séparés par des virgules"></label>
           <div id="mt-prev" class="mtp" hidden></div>
           <label class="fld">Tes notes de réunion<textarea id="mt-notes" rows="8" maxlength="20000" placeholder="Tape ou dicte tes notes en vrac : sujets, décisions, qui fait quoi, dates… Elles sont enregistrées au fur et à mesure."></textarea></label>
@@ -1128,6 +1130,7 @@ details.pl-note[open]>summary>span{display:none}
 .lk-row{display:flex;gap:8px;overflow-x:auto;padding:2px 0}
 .lk-row .lk-chip{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 8px;border-radius:22px;border:1px solid var(--line);background:var(--surface);color:inherit;text-decoration:none;font-weight:600;font-size:14px}
 .lk-row .lk-chip .lk-ic{width:30px;height:30px;border-radius:50%}
+.metarow .lk-open{min-height:26px;padding:0 10px;font-size:12px}
 .lk-open{display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);color:var(--accent);text-decoration:none;font-size:13.5px;font-weight:600}
 </style>
 <style id="courrier">
@@ -1517,6 +1520,7 @@ function metaHtml(t){
   if(t.req)h+='<span class="tg">'+esc(t.req)+'</span>';
   if(t.mail&&!t.done)h+='<button type="button" class="tg tgb" data-act="openmail" title="Rouvrir le mail dans Zimbra">✉ Ouvrir le mail</button>';
   if(t.repeat&&repLabel(t.repeat))h+='<span class="tg">↻ '+esc(repLabel(t.repeat))+'</span>';
+  if(t.lien&&!t.done)h+=lienBtn(t.lien);
   var n=t.subs?t.subs.length:0;
   if(n)h+='<span class="tg">'+t.subs.filter(function(x){return x.done}).length+'/'+n+'</span>';
   return h?'<div class="metarow">'+h+'</div>':'';
@@ -1594,7 +1598,7 @@ function editBox(t){
     '<label class="fld">Répéter<select id="e-rep">'+repOptions(t.repeat)+'</select></label></div>'+
     ((plProjects().length||t.proj)?'<div class="when"><label class="fld">Projet<select id="e-proj">'+projOptions(t.proj||'')+'</select></label></div>':'')+
     '<div class="when"><label class="fld">Durée estimée<select id="e-est">'+estOptions(t.est)+'</select></label></div>'+
-    '<label class="fld">Notes<textarea class="edit" id="e-notes" maxlength="2000" placeholder="Détails, lien, numéro…">'+esc(t.notes||'')+'</textarea></label>'+
+    '<label class="fld">Notes<textarea class="edit" id="e-notes" maxlength="2000" placeholder="Détails, lien, numéro…">'+esc(t.notes||'')+'</textarea></label>'+lienField('e-lien',t.lien)+
     '<div class="esubs"><span class="lab" style="margin:0">Sous-tâches</span>'+
     S.editSubs.map(function(s,i){return '<div class="esub"><input class="e-sub" data-si="'+i+'" value="'+esc(s.t)+'" maxlength="120" placeholder="Sous-tâche" aria-label="Sous-tâche '+(i+1)+'"><button type="button" class="mini danger" data-act="delsub" data-si="'+i+'" aria-label="Retirer la sous-tâche">✕</button></div>'}).join('')+
     '<div><button type="button" class="mini" data-act="addsub">+ Sous-tâche</button></div></div>'+
@@ -1640,7 +1644,7 @@ function renderTasks(){
   renderAgenda();renderPilot();renderTB();renderProjets();renderCourrier();
   var box=$('#list');
   var act=document.activeElement&&document.activeElement.id,keep=null;
-  if($('#edit-field'))keep={t:$('#edit-field').value,d:$('#e-date').value,h:$('#e-time').value,r:$('#e-rem').value,c:$('#e-cat').value,p:$('#e-rep').value,n:$('#e-notes').value,j:$('#e-proj')?$('#e-proj').value:undefined,es:$('#e-est')?$('#e-est').value:undefined};
+  if($('#edit-field'))keep={t:$('#edit-field').value,d:$('#e-date').value,h:$('#e-time').value,r:$('#e-rem').value,c:$('#e-cat').value,p:$('#e-rep').value,n:$('#e-notes').value,l:$('#e-lien')?$('#e-lien').value:undefined,j:$('#e-proj')?$('#e-proj').value:undefined,es:$('#e-est')?$('#e-est').value:undefined};
   var all=S.tasks.filter(catOk).filter(function(t){return !t.pil}),open=all.filter(function(t){return !t.done}),done=all.filter(function(t){return t.done});
   var h='';
   if(S.mode==='connecting'){
@@ -1677,7 +1681,7 @@ function renderTasks(){
   }
   box.innerHTML=h;
   if($('#edit-field')){
-    if(keep){$('#edit-field').value=keep.t;$('#e-date').value=keep.d;$('#e-time').value=keep.h;fixRem(!!keep.h);$('#e-rem').value=keep.r;$('#e-cat').value=keep.c;if($('#e-proj')&&keep.j!==undefined)$('#e-proj').value=keep.j;if($('#e-est')&&keep.es!==undefined)$('#e-est').value=keep.es;$('#e-rep').value=keep.p;$('#e-notes').value=keep.n;
+    if(keep){$('#edit-field').value=keep.t;$('#e-date').value=keep.d;$('#e-time').value=keep.h;fixRem(!!keep.h);$('#e-rem').value=keep.r;$('#e-cat').value=keep.c;if($('#e-proj')&&keep.j!==undefined)$('#e-proj').value=keep.j;if($('#e-est')&&keep.es!==undefined)$('#e-est').value=keep.es;$('#e-rep').value=keep.p;$('#e-notes').value=keep.n;if($('#e-lien')&&keep.l!==undefined)$('#e-lien').value=keep.l;
       var back=act&&$('#'+act);(back||$('#edit-field')).focus()}
     else{$('#edit-field').focus();$('#edit-field').select()}
   }
@@ -1746,10 +1750,12 @@ function saveEdit(){
   if(time&&!date)date=ymd(new Date());
   var due=date?date+(time?'T'+time:''):null;
   var subs=S.editSubs.map(function(x){return {t:String(x.t).trim(),done:!!x.done}}).filter(function(x){return x.t});
-  var ec=$('#e-cat').value,er=$('#e-rep').value,en=$('#e-notes').value.trim(),ej=$('#e-proj')?$('#e-proj').value:(t.proj||'');
+  var ec=$('#e-cat').value,er=$('#e-rep').value,en=$('#e-notes').value.trim(),ej=$('#e-proj')?$('#e-proj').value:(t.proj||''),el=lienRead('e-lien');
+  if(!el)return;
   S.edit=null;S.editSubs=[];
   var upd={text:text,due:due,remind:(due&&rem!=='')?+rem:null,cat:ec,repeat:due?er:'',notes:en,subs:subs,proj:ej},ee=$('#e-est')?+$('#e-est').value:0;
   if(ee>0||t.est)upd.est=ee>0?ee:null;
+  if(el.v||t.lien)upd.lien=el.v;
   guard(store.patch(id,upd));
   if(S.mode==='cloud')renderTasks();
 }
@@ -3191,6 +3197,16 @@ function linksSeed(){
   });
 }
 var LK={edit:null,cat:'',confirmDel:null};
+/* champ facultatif « lien » (tâches, Pilotage, mémos, réunions) : mêmes règles https:// que la page Liens */
+function lienBtn(u){var c=linkCheck(u);return c.ok?'<a class="lk-open" href="'+esc(c.url)+'" target="_blank" rel="noopener noreferrer" title="'+esc(linkHost(c.url))+'">Ouvrir le lien</a>':''}
+function lienField(id,v){return '<label class="fld">Lien (facultatif, https://)<input id="'+id+'" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="500" placeholder="https://…" value="'+esc(v||'')+'"></label>'}
+/* lit un champ lien : renvoie {v:'…'} (vide accepté) ou null après avoir affiché le message d'erreur */
+function lienRead(id){
+  var el=$('#'+id),v=el?el.value.trim():'';
+  if(!v)return {v:''};
+  var c=linkCheck(v);if(!c.ok){toast(c.err,4200);if(el)el.focus();return null}
+  return {v:c.url};
+}
 function lkTile(l){
   var c=linkCheck(l.url),fav=!!l.fav;
   return '<div class="card lk-t" data-id="'+esc(l.id)+'">'+
@@ -4132,7 +4148,7 @@ function plCard(t){
   if(t.st==='wait'&&t.by)meta.push('En attente de : '+esc(t.by));
   var id=esc(t.id),btn=function(a,l){return '<button type="button" class="mini" data-pa="'+a+'" data-id="'+id+'">'+l+'</button>'};
   var ci=impOf(t),tag=impTag(t),more=!!S.pMore[t.id];
-  var b=btn('done','Terminer')+(t.st?btn('back','Reprendre'):btn('susp','Suspendre')+btn('wait','En attente'))+(t.mail?btn('openmail','✉ Ouvrir le mail'):'');
+  var b=btn('done','Terminer')+(t.st?btn('back','Reprendre'):btn('susp','Suspendre')+btn('wait','En attente'))+(t.mail?btn('openmail','✉ Ouvrir le mail'):'')+lienBtn(t.lien);
   if(!t.st)b+=btn('focus','Focus');
   if(!t.st&&plSteps().length>1)b+=btn('step','Étape : '+esc(stepOf(t)));
   b+='<button type="button" class="mini" data-pa="more" data-id="'+id+'" aria-expanded="'+more+'">'+(more?'Moins':'Plus')+'</button>';
@@ -4244,7 +4260,7 @@ function plFormOpen(id){
   $('#pf-rep').innerHTML=repOptions(t&&t.repeat||'');
   $('#pf-by').value=t&&t.by||'';
   $('#pf-res').value=t&&t.resume||'';
-  $('#pf-notes').value=t&&t.notes||'';
+  $('#pf-notes').value=t&&t.notes||'';$('#pf-lien').value=t&&t.lien||'';
   $('#pl-dl').innerHTML=S.tasks.filter(function(x){return !x.done&&x.id!==id}).map(function(x){return '<option value="'+esc(x.text)+'"></option>'}).join('');
   $('#pf-back').hidden=!t;$('#pf-err').hidden=true;$('#pl-form').hidden=false;
   plFormSync();
@@ -4269,11 +4285,14 @@ $('#pl-form').addEventListener('submit',function(e){
   if(!tx){fail('Décrivez l’action.',$('#pf-text'));return}
   if(st&&!by){fail(st==='susp'?'Indiquez ce qui a pris le dessus.':'Indiquez de qui ou de quoi vous attendez une réponse.',$('#pf-by'));return}
   if(st&&!res){fail('Indiquez une date.',$('#pf-res'));return}
+  var lc=$('#pf-lien').value.trim();
+  if(lc){var ck=linkCheck(lc);if(!ck.ok){fail(ck.err,$('#pf-lien'));return}lc=ck.url}
   var t=f.id?S.tasks.find(function(x){return x.id===f.id}):null;
   var due=dt?((t&&t.due&&t.due.slice(0,10)===dt)?t.due:dt):null;
   var rq=plVal('pf-req'),ow=plVal('pf-own'),LL=plLists();
   if((rq&&LL.req.indexOf(rq)<0)||(ow&&LL.own.indexOf(ow)<0))plSaveLists(rq&&LL.req.indexOf(rq)<0?LL.req.concat([rq]):LL.req,ow&&LL.own.indexOf(ow)<0?LL.own.concat([ow]):LL.own);
   var p={text:tx,req:rq,owner:ow,imp:$('#pf-imp').value,due:due,st:st,by:st?by:'',resume:st?res:'',notes:$('#pf-notes').value.trim(),pil:true,proj:$('#pf-proj').value,step:st?'':(($('#pf-step').value||'En cours')==='En cours'?'':$('#pf-step').value)};
+  if(lc||(t&&t.lien))p.lien=lc;
   var pe=+$('#pf-est').value||0;if(pe>0||(t&&t.est))p.est=pe>0?pe:null;
   var prp=$('#pf-rep').value;if(prp&&!p.due)p.due=ymd(new Date());if(prp||(t&&t.repeat))p.repeat=prp;
   S.pForm=null;$('#pl-form').hidden=true;
@@ -4383,7 +4402,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v96';
+var APP_VER='v97';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
@@ -4510,6 +4529,7 @@ function memoTypeOpts(cur){return Object.keys(M_LBL).map(function(k){return '<op
 function memoEdit(m){
   return '<li class="memo editing" data-id="'+esc(m.id)+'"><div class="stack">'+
     '<label class="fld">Texte<textarea id="m-edit-text" rows="6" maxlength="5000">'+esc(m.text||'')+'</textarea></label>'+
+    lienField('m-edit-lien',m.lien)+
     '<div class="when"><label class="fld">Type<select id="m-edit-type">'+memoTypeOpts(m.type||'info')+'</select></label>'+
     '<label class="fld">Catégorie<select id="m-edit-cat"><option value="">Aucune</option><option value="pro"'+(m.cat==='pro'?' selected':'')+'>Pro</option><option value="perso"'+(m.cat==='perso'?' selected':'')+'>Perso</option></select></label></div>'+
     '<div class="actions"><button type="button" class="mini primary" data-ma="save">Enregistrer</button><button type="button" class="mini" data-ma="cancel">Annuler</button></div></div></li>';
@@ -4518,7 +4538,7 @@ function memoRow(m){
   if(M.edit===m.id)return memoEdit(m);
   var open=M.open===m.id,t=m.text||'';
   var h='<li class="memo'+(m.pin?' pin':'')+(open?' open':'')+'" data-id="'+esc(m.id)+'"><div class="memo-b" data-ma="more"><div class="memo-t'+(t.length>320||t.split('\n').length>6?' long':'')+'">'+linkify(t)+'</div>'+
-    '<div class="metarow"><span class="tg">'+esc(M_LBL[m.type||'info']||'Info')+'</span>'+(m.cat?'<span class="tg '+esc(m.cat)+'">'+(m.cat==='pro'?'Pro':'Perso')+'</span>':'')+'<span class="meta">'+esc(memoDate(m.created))+'</span>'+(m.pin?'<span class="meta">Épinglé</span>':'')+'</div></div>'+
+    '<div class="metarow"><span class="tg">'+esc(M_LBL[m.type||'info']||'Info')+'</span>'+(m.cat?'<span class="tg '+esc(m.cat)+'">'+(m.cat==='pro'?'Pro':'Perso')+'</span>':'')+'<span class="meta">'+esc(memoDate(m.created))+'</span>'+(m.pin?'<span class="meta">Épinglé</span>':'')+lienBtn(m.lien)+'</div></div>'+
     '<button type="button" class="more" data-ma="more" aria-expanded="'+open+'" aria-label="Options">'+IC.more+'</button>';
   if(open){
     h+='<div class="actions">'+
@@ -4597,7 +4617,9 @@ $('#m-list').addEventListener('click',function(e){
   else if(act==='save'){
     var tx=$('#m-edit-text').value.trim();
     if(!tx){toast('Le mémo est vide.');return}
-    store.patch(id,{text:tx.slice(0,5000),type:$('#m-edit-type').value,cat:$('#m-edit-cat').value});M.edit=null;M.open=null;
+    var ml=lienRead('m-edit-lien');if(!ml)return;
+    var mp={text:tx.slice(0,5000),type:$('#m-edit-type').value,cat:$('#m-edit-cat').value};if(ml.v||m.lien)mp.lien=ml.v;
+    store.patch(id,mp);M.edit=null;M.open=null;
   }
   else if(act==='copy'){copyText(m.text||'')}
   else if(act==='arch'){store.patch(id,{archived:!m.archived});M.open=null;toast(m.archived?'Mémo restauré':'Mémo archivé')}
@@ -4678,8 +4700,16 @@ function mtRead(){
   return {title:$('#mt-title').value.trim().slice(0,120),date:$('#mt-date').value,people:$('#mt-people').value.trim().slice(0,300),
     notes:$('#mt-notes').value.trim().slice(0,20000),fmt:$('#mt-fmt').value,intent:$('#mt-intent').value.trim().slice(0,200),mtpl:($('#mt-tpl')&&$('#mt-tpl').value)||''};
 }
+/* lien de la réunion : ajouté seulement s'il est valide (l'enregistrement automatique ne bloque jamais) */
+function mtLien(){
+  var v=$('#mt-lien')?$('#mt-lien').value.trim():'',c=v?linkCheck(v):null,cur=meetCur();
+  if(c&&c.ok)return {lien:c.url};
+  if(!v&&cur&&cur.lien)return {lien:''};
+  return {};
+}
+function mtLienShow(){var v=$('#mt-lien').value.trim(),b=lienBtn(v);$('#mt-lien-o').innerHTML=b;$('#mt-lien-o').hidden=!b}
 function mtSave(extra){
-  var d=Object.assign(mtRead(),extra||{});
+  var d=Object.assign(mtRead(),mtLien(),extra||{});
   if(!d.title)d.title='Réunion du '+(d.date||ymd(new Date()));
   var cur=meetCur();
   if(cur){store.patch(cur.id,Object.assign(d,{upd:Date.now()}));return cur.id}
@@ -4690,6 +4720,7 @@ function mtFill(m){
   $('#mt-people').value=m?m.people||'':'';$('#mt-notes').value=m?m.notes||'':'';
   $('#mt-fmt').value=m?m.fmt||'complet':ls.get('mtfmt','complet');if($('#mt-tpl'))$('#mt-tpl').value=m?m.mtpl||'':ls.get('mttpl','');$('#mt-intent').value=m?m.intent||'':'';
   $('#mt-h').textContent=m?'Réunion : '+(m.title||''):'Compte rendu de réunion';
+  $('#mt-lien').value=m&&m.lien||'';mtLienShow();
 }
 function mtCalOpts(){
   calRemember();
@@ -4720,7 +4751,7 @@ function renderMtList(){
     var open=MT.open===m.id,dd=m.date?new Date(m.date+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'}):'';
     return '<li class="memo'+(m.id===MT.id?' pin':'')+'" data-id="'+esc(m.id)+'"><div class="memo-b" data-mr="open"><div class="memo-t">'+esc(m.title||'Réunion')+'</div><div class="metarow"><span class="meta">'+esc(dd)+'</span><span class="tg'+(m.report?' pro':'')+'">'+(m.report?'Compte rendu prêt':'Notes seulement')+'</span>'+mtOpenTag(m)+'</div></div>'+
       '<button type="button" class="more" data-mr="more" aria-expanded="'+open+'" aria-label="Options">'+IC.more+'</button>'+
-      (open?'<div class="actions"><button type="button" class="mini" data-mr="open">Ouvrir</button>'+projSelect(m,'data-mproj')+'<button type="button" class="mini danger" data-mr="del">'+(MT.confirm===m.id?'Confirmer : supprimer':'Supprimer')+'</button></div>':'')+'</li>';
+      (open?'<div class="actions"><button type="button" class="mini" data-mr="open">Ouvrir</button>'+lienBtn(m.lien)+projSelect(m,'data-mproj')+'<button type="button" class="mini danger" data-mr="del">'+(MT.confirm===m.id?'Confirmer : supprimer':'Supprimer')+'</button></div>':'')+'</li>';
   }).join('')+'</ul>';
 }
 function renderMtResult(){
@@ -4781,6 +4812,7 @@ async function mtGenerate(){
   if(!d.notes){$('#mt-notes').focus();toast('Écris d’abord tes notes.');return}
   var np=needProv();
   if(np.err){MT.error=np.err;renderMtResult();return}
+  if(!lienRead('mt-lien'))return;
   ls.set('mtfmt',d.fmt);ls.set('mttpl',d.mtpl||'');
   var id=mtSave();
   MT.busy=true;MT.error='';renderMtResult();
@@ -4806,8 +4838,10 @@ async function mtGenerate(){
 $('#mtform').addEventListener('submit',function(e){e.preventDefault();mtGenerate()});
 $('#mt-save').addEventListener('click',function(){
   if(!$('#mt-notes').value.trim()&&!$('#mt-title').value.trim()){toast('Rien à enregistrer.');return}
+  if(!lienRead('mt-lien'))return;
   mtSave();toast('Réunion enregistrée');renderMtList();
 });
+$('#mt-lien').addEventListener('input',mtLienShow);
 $('#mt-new').addEventListener('click',function(){MT.id=null;MT.error='';mtFill(null);renderMtResult();renderMtList();$('#mt-title').focus()});
 $('#mt-cal').addEventListener('change',function(){
   var e=MT.cal[+this.value];if(!e)return;
