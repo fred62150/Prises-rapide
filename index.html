@@ -876,6 +876,7 @@ details.pl-note[open]>summary>span{display:none}
             <label class="fld">Format<select id="mt-fmt"><option value="complet">Compte rendu complet</option><option value="court">Synthèse courte</option><option value="mail">Mail de synthèse</option></select></label>
           </div>
           <label class="fld">Participants (facultatif)<input id="mt-people" maxlength="300" placeholder="Noms séparés par des virgules"></label>
+          <div id="mt-prev" class="mtp" hidden></div>
           <label class="fld">Tes notes de réunion<textarea id="mt-notes" rows="8" maxlength="20000" placeholder="Tape ou dicte tes notes en vrac : sujets, décisions, qui fait quoi, dates… Elles sont enregistrées au fur et à mesure."></textarea></label>
           <label class="fld">Consigne (facultatif)<input id="mt-intent" maxlength="200" placeholder="Ex. : insister sur les décisions, ton formel"></label>
           <p class="note" id="mt-prov" style="margin:0"></p>
@@ -886,6 +887,7 @@ details.pl-note[open]>summary>span{display:none}
           </div>
         </form>
         <div class="card editor" id="mt-result" hidden style="margin-top:12px"></div>
+        <div class="card editor mtp" id="mt-own" hidden style="margin-top:12px"></div>
         <div id="mt-list" style="margin-top:12px"></div>
       </div>
     </section>
@@ -1137,6 +1139,10 @@ button.cr-d{font:inherit;color:inherit;cursor:pointer;text-align:center;padding:
 .rel-d{display:flex;flex-direction:column;gap:8px;padding-top:8px;border-top:1px solid var(--line)}
 .rel-d textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;line-height:1.5;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);color:var(--fg);resize:vertical}
 .rel-n{font-size:13px;color:var(--muted);display:inline-flex;align-items:center;gap:4px}.rel-n select{font:inherit;font-size:13px;padding:3px 6px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--fg)}
+.mtp{display:flex;flex-direction:column;gap:6px}.mtp[hidden]{display:none}
+.mtp-h{display:flex;flex-direction:column;gap:2px}
+#mt-prev{padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2)}
+.mtp-r[aria-pressed="true"] span{text-decoration:line-through;opacity:.7}
 .tgb{font:inherit;cursor:pointer;color:var(--accent)}
 .snap-c{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:14px}
 </style>
@@ -4040,7 +4046,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v85';
+var APP_VER='v86';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
@@ -4369,13 +4375,14 @@ function renderMtList(){
   if(!l.length){box.innerHTML='';return}
   box.innerHTML='<h3 class="h3" style="margin:0 0 6px 2px">Mes réunions ('+l.length+')</h3><ul class="memos">'+l.map(function(m){
     var open=MT.open===m.id,dd=m.date?new Date(m.date+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'}):'';
-    return '<li class="memo'+(m.id===MT.id?' pin':'')+'" data-id="'+esc(m.id)+'"><div class="memo-b" data-mr="open"><div class="memo-t">'+esc(m.title||'Réunion')+'</div><div class="metarow"><span class="meta">'+esc(dd)+'</span><span class="tg'+(m.report?' pro':'')+'">'+(m.report?'Compte rendu prêt':'Notes seulement')+'</span></div></div>'+
+    return '<li class="memo'+(m.id===MT.id?' pin':'')+'" data-id="'+esc(m.id)+'"><div class="memo-b" data-mr="open"><div class="memo-t">'+esc(m.title||'Réunion')+'</div><div class="metarow"><span class="meta">'+esc(dd)+'</span><span class="tg'+(m.report?' pro':'')+'">'+(m.report?'Compte rendu prêt':'Notes seulement')+'</span>'+mtOpenTag(m)+'</div></div>'+
       '<button type="button" class="more" data-mr="more" aria-expanded="'+open+'" aria-label="Options">'+IC.more+'</button>'+
       (open?'<div class="actions"><button type="button" class="mini" data-mr="open">Ouvrir</button>'+projSelect(m,'data-mproj')+'<button type="button" class="mini danger" data-mr="del">'+(MT.confirm===m.id?'Confirmer : supprimer':'Supprimer')+'</button></div>':'')+'</li>';
   }).join('')+'</ul>';
 }
 function renderMtResult(){
   var box=$('#mt-result'),m=meetCur();
+  try{mtLinkRender()}catch(e){}
   $('#mt-go').disabled=MT.busy;
   if(MT.busy){box.hidden=false;box.innerHTML='<div class="sk" style="width:40%"></div><div class="sk" style="width:92%"></div><div class="sk" style="width:85%"></div><div class="sk" style="width:70%"></div><p class="note" style="margin:0">Rédaction du compte rendu en cours…</p>';return}
   if(MT.error){box.hidden=false;box.innerHTML='<p class="err" style="margin:0">'+esc(MT.error)+'</p>';return}
@@ -4481,7 +4488,7 @@ $('#mt-result').addEventListener('click',function(e){
     var made=0,rest=[];
     MT.actions.forEach(function(a){
       if(!a.on||!String(a.texte||'').trim()){rest.push(a);return}
-      var nt={text:a.texte.trim().slice(0,200),done:false,star:false,due:(a.date&&realDate(a.date))?a.date:null,remind:null,cat:'pro',created:Date.now(),
+      var nt={text:a.texte.trim().slice(0,200),done:false,star:false,due:(a.date&&realDate(a.date))?a.date:null,remind:null,cat:'pro',mtg:m.id,created:Date.now(),
         notes:('Réunion : '+(m.title||'')+(m.date?' ('+m.date+')':'')+(a.qui&&!/^(moi|je)$/i.test(a.qui)?' · Responsable : '+a.qui:'')).slice(0,300)};
       guard(store.add(nt));made++;
     });
@@ -4714,6 +4721,59 @@ $('#tb-rel').addEventListener('click',function(e){
 });
 $('#tb-rel').addEventListener('change',function(e){var s=e.target.closest('[data-rl=n]');if(s){ls.set('reln',+s.value);relRender(true)}});
 $('#tb-rel').addEventListener('input',function(e){var ta=e.target.closest('[data-rl=txt]');if(ta){var c=ta.closest('[data-rid]');if(c)REL.txt[c.dataset.rid]=ta.value}});
+/* ==== D : actions de réunion suivies (champ optionnel mtg = identifiant de la réunion d'origine) ==== */
+function mtActsOf(id){return S.tasks.filter(function(t){return t.mtg===id}).sort(function(a,b){return (a.done?1:0)-(b.done?1:0)||(a.created||0)-(b.created||0)})}
+function mtOpenTag(m){var n=S.tasks.filter(function(t){return t.mtg===m.id&&!t.done}).length;return n?'<span class="tg">'+n+' action'+(n>1?'s':'')+' ouverte'+(n>1?'s':'')+'</span>':''}
+/* réunion précédente : même titre (la plus proche avant), sinon même projet, sinon la plus proche avant */
+function mtPrevOf(cur){
+  var tn=placeN(cur.title||''),dt=cur.date||ymd(new Date());
+  var before=meets().filter(function(m){
+    if(m.id===cur.id)return false;
+    var d=m.date||'';
+    return d<dt||(d===dt&&cur.created&&(m.created||0)<cur.created);
+  }).sort(function(a,b){return (b.date||'').localeCompare(a.date||'')||(b.created||0)-(a.created||0)});
+  var same=tn&&before.filter(function(m){return placeN(m.title||'')===tn})[0];
+  if(same)return {m:same,why:'même titre'};
+  var pj=cur.proj&&before.filter(function(m){return m.proj===cur.proj})[0];
+  if(pj)return {m:pj,why:'même projet'};
+  return before[0]?{m:before[0],why:'réunion la plus proche'}:null;
+}
+function mtActRow(t){
+  return '<button type="button" class="subrow mtp-r" data-mp="toggle" data-id="'+esc(t.id)+'" aria-pressed="'+(!!t.done)+'"><i>'+(t.done?IC.check:'')+'</i><span>'+esc(t.text)+(t.due?' <small class="note">· '+esc(whenLabel(t))+'</small>':'')+'</span></button>';
+}
+function mtLinkRender(){
+  var pv=$('#mt-prev'),ow=$('#mt-own');if(!pv||!ow)return;
+  var cur=meetCur(),title=$('#mt-title').value.trim();
+  var c=cur?{id:cur.id,title:title||cur.title,date:$('#mt-date').value||cur.date,proj:cur.proj,created:cur.created}:{id:'',title:title,date:$('#mt-date').value,proj:'',created:0};
+  var h='';
+  if(c.id||c.title){
+    var pr=mtPrevOf(c);
+    if(pr){
+      var acts=mtActsOf(pr.m.id),open=acts.filter(function(t){return !t.done}),dd=pr.m.date?new Date(pr.m.date+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'}):'';
+      h='<div class="mtp-h"><strong>Actions de la réunion précédente</strong><span class="note">'+esc(pr.m.title||'Réunion')+(dd?' · '+esc(dd):'')+' ('+pr.why+')</span></div>'+
+        (acts.length?(open.length?'':'<p class="note" style="margin:0">Toutes les actions de cette réunion sont terminées.</p>')+acts.map(mtActRow).join(''):'<p class="note" style="margin:0">Aucune action n’a été créée à partir de cette réunion.</p>')+
+        '<div class="actions" style="padding:0"><button type="button" class="mini" data-mp="open" data-id="'+esc(pr.m.id)+'">Voir son compte rendu</button></div>';
+    }
+  }
+  pv.hidden=!h;pv.innerHTML=h;
+  var own=cur?mtActsOf(cur.id):[];
+  ow.hidden=!own.length;
+  ow.innerHTML=own.length?'<h3 class="h3" style="margin:0">Actions créées depuis cette réunion ('+own.filter(function(t){return !t.done}).length+' ouverte'+(own.filter(function(t){return !t.done}).length>1?'s':'')+' sur '+own.length+')</h3>'+own.map(mtActRow).join(''):'';
+}
+function mtLinkClick(e){
+  var b=e.target.closest('[data-mp]');if(!b)return;
+  e.preventDefault();
+  var id=b.dataset.id,a=b.dataset.mp;
+  if(a==='toggle'){var t=S.tasks.find(function(x){return x.id===id});if(t){toggleTask(t,id);setTimeout(mtLinkRender,0)}}
+  else if(a==='open'){
+    var m=meets().find(function(x){return x.id===id});if(!m)return;
+    MT.id=id;MT.error='';MT.open=null;mtFill(m);renderMtResult();renderMtList();
+    var f=$('#mtform');if(f&&f.scrollIntoView)f.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+}
+$('#mt-prev').addEventListener('click',mtLinkClick);$('#mt-own').addEventListener('click',mtLinkClick);
+$('#mtform').addEventListener('input',function(e){if(e.target.id==='mt-title'||e.target.id==='mt-date')mtLinkRender()});
+$('#mt-cal').addEventListener('change',function(){mtLinkRender()});
 mtFill(null);renderComposer();renderEditor();renderSync();renderTasks();renderStyles();renderProv();renderSb();renderPush();pushRefresh();renderCap();renderCal();renderMemos();setCSec(ls.get('csec','memos'),true);nlRender();renderExtract();setMode(X.mode,true);
 checkReminders();renderBk();
 if(CFGJOIN){setView('reglages',true);renderSb();toast('Adresse et clé reprises. Saisis ton mot de passe, puis « Se connecter ».',6000)}
