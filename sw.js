@@ -1,4 +1,4 @@
-var V='prise-rapide-v94';
+var V='prise-rapide-v95';
 self.addEventListener('push',function(e){
   var d={};
   try{d=e.data.json()}catch(x){d={title:'Rappel',body:e.data?e.data.text():''}}

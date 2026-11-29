@@ -797,6 +797,13 @@ details.pl-note[open]>summary>span{display:none}
         <div id="tr-list"></div>
         <div class="chips" style="margin:0"><button type="button" class="chip" id="tr-copy">Copier le mois (tableau)</button><button type="button" class="chip" id="tr-csv">Télécharger le mois (.csv)</button></div>
       </div>
+      <details class="card hist" id="tr-ov" open><summary id="tr-ov-s">Tous les trajets</summary><div class="editor">
+        <div class="when"><label class="fld">Période<select id="tra-per"></select></label><label class="fld">Transport<select id="tra-mode"><option value="">Tous</option><option value="voiture">Voiture</option><option value="train">Train</option><option value="autre">Autre</option></select></label></div>
+        <div class="when"><label class="fld">Motif<select id="tra-motif"></select></label><label class="fld">Recherche<input id="tra-q" type="search" placeholder="Lieu, motif…" maxlength="80"></label></div>
+        <p class="note" id="tra-sum" style="margin:0"></p>
+        <div id="tra-list"></div>
+        <div class="chips" style="margin:0"><button type="button" class="chip" id="tra-more" hidden>Afficher la suite</button><button type="button" class="chip" id="tra-csv">Télécharger cette sélection (.csv)</button><button type="button" class="chip" id="tra-reset">Effacer les filtres</button></div>
+      </div></details>
       <details class="card hist"><summary id="tr-rsum">Distances mémorisées</summary><div class="editor" id="tr-routes"></div></details>
     </section>
 
@@ -2895,7 +2902,7 @@ function trReset(){
   $('#tr-ar').value='1';$('#tr-save').textContent='Enregistrer';$('#tr-cancel').hidden=true;$('#tr-price').value='';$('#tr-meal').value='';$('#tr-mealn').value='1';trCats();trMode();
 }
 function trRowHtml(t){
-    var d=new Date(+t.date.slice(0,4),+t.date.slice(5,7)-1,+t.date.slice(8,10)).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'});
+    var d=new Date(+t.date.slice(0,4),+t.date.slice(5,7)-1,+t.date.slice(8,10)).toLocaleDateString('fr-FR',t.date.slice(0,4)===ymd(new Date()).slice(0,4)?{weekday:'short',day:'numeric',month:'short'}:{weekday:'short',day:'numeric',month:'short',year:'numeric'});
     var open=TR.open===t.id;
     return '<div class="trow2" data-id="'+esc(t.id)+'"><div><div class="tt">'+esc(t.from)+(t.ar?' ⇄ ':' → ')+esc(t.to)+'</div><div class="metarow"><span class="meta">'+esc(d)+' · '+esc(MODES[t.mode]||'')+'</span>'+(t.cat?'<span class="tg '+esc(t.cat)+'">'+(t.cat==='pro'?'Pro':'Perso')+'</span>':'')+(t.meal?'<span class="tg">🍽 '+(t.meal==='adm'?'Admin.':'Ext.')+(t.mealN>1?' ×'+t.mealN:'')+'</span>':'')+(t.motif?'<span class="meta">'+esc(t.motif)+'</span>':'')+'</div></div>'+
       '<button type="button" class="mini" data-ta="more" aria-expanded="'+open+'"><span class="km">'+(t.mode==='train'?(t.price?euro(t.price):'—'):(t.km?kmFmt(tripTotal(t)):'—'))+'</span></button>'+
@@ -2927,6 +2934,7 @@ function renderTrips(){
     return '<div class="rt" data-id="'+esc(r.id)+'"><span>'+esc(r.a)+' ⇄ '+esc(r.b)+'</span><input type="number" inputmode="decimal" step="0.1" min="0" value="'+esc(r.km)+'" aria-label="Distance '+esc(r.a)+' '+esc(r.b)+'"><button type="button" class="mini danger" data-ra="del" aria-label="Oublier cette distance">✕</button></div>'}).join(''):'<p class="note" style="margin:0">Les distances saisies seront retenues ici.</p>';
   try{trCal(all)}catch(e){}
   try{trMotifs(all)}catch(e){}
+  try{trOv(all)}catch(e){}
 }
 function saveRoute(a,b,km){
   if(!a||!b||!(km>0))return;
@@ -3058,6 +3066,51 @@ $('#tr-csv').addEventListener('click',function(){
   var csv='﻿'+[TR_HEAD].concat(rows).map(function(r){return r.map(function(c){c=String(c);return /[;"\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(';')}).join('\r\n');
   var url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');
   a.href=url;a.download='trajets-'+TR.month+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},4000);
+});
+/* vue d'ensemble de tous les trajets (v95) */
+var TRA={per:'',mode:'',motif:'',q:'',lim:100};
+function trOvSel(all){
+  var pers={},ys={};all.forEach(function(t){var d=t.date||'';if(d.length>=7){pers[d.slice(0,7)]=1;ys[d.slice(0,4)]=1}});
+  var h='<option value="">Toutes les périodes</option>'+Object.keys(ys).sort().reverse().map(function(y){return '<option value="y:'+y+'">Année '+y+'</option>'}).join('')+
+    Object.keys(pers).sort().reverse().map(function(m){var l=new Date(+m.slice(0,4),+m.slice(5,7)-1,1).toLocaleDateString('fr-FR',{month:'long',year:'numeric'});return '<option value="m:'+m+'">'+esc(l.charAt(0).toUpperCase()+l.slice(1))+'</option>'}).join('');
+  $('#tra-per').innerHTML=h;$('#tra-per').value=TRA.per;if($('#tra-per').value!==TRA.per){TRA.per='';$('#tra-per').value=''}
+  var ml=trMotifList(all),hm='<option value="">Tous les motifs</option><option value="__none">Sans motif</option>'+ml.map(function(o){return '<option value="'+esc(placeN(o.m))+'">'+esc(o.m)+' ('+o.n+')</option>'}).join('');
+  $('#tra-motif').innerHTML=hm;$('#tra-motif').value=TRA.motif;if($('#tra-motif').value!==TRA.motif){TRA.motif='';$('#tra-motif').value=''}
+  $('#tra-mode').value=TRA.mode;
+}
+function trOvFilter(all){
+  var q=placeN(TRA.q);
+  return all.filter(function(t){
+    var d=t.date||'';
+    if(TRA.per){if(TRA.per.charAt(0)==='y'){if(d.slice(0,4)!==TRA.per.slice(2))return false}else if(d.slice(0,7)!==TRA.per.slice(2))return false}
+    if(TRA.mode&&(t.mode||'voiture')!==TRA.mode)return false;
+    if(TRA.motif){var k=placeN(t.motif);if(TRA.motif==='__none'?!!k:k!==TRA.motif)return false}
+    if(q&&placeN([t.from,t.to,t.motif,MODES[t.mode]||''].join(' ')).indexOf(q)<0)return false;
+    return true;
+  }).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:(b.created||0)-(a.created||0)});
+}
+function trOvList(all){
+  var l=trOvFilter(all),km=0,pro=0,bil=0;
+  l.forEach(function(t){var k=tripTotal(t);km+=k;if(t.cat==='pro')pro+=k;if(t.mode==='train')bil+=+t.price||0});
+  $('#tra-sum').textContent=l.length?l.length+' trajet'+(l.length>1?'s':'')+' · '+kmFmt(km)+(pro&&pro!==km?' (Pro : '+kmFmt(pro)+')':'')+(bil?' · Billets : '+euro(bil):''):'Aucun trajet ne correspond.';
+  $('#tra-list').innerHTML=l.slice(0,TRA.lim).map(trRowHtml).join('');
+  $('#tra-more').hidden=l.length<=TRA.lim;if(l.length>TRA.lim)$('#tra-more').textContent='Afficher la suite ('+(l.length-TRA.lim)+' de plus)';
+  $('#tr-ov-s').textContent='Tous les trajets ('+all.length+')';
+  return l;
+}
+function trOv(all){trOvSel(all);trOvList(all)}
+function trOvChange(){TRA.per=$('#tra-per').value;TRA.mode=$('#tra-mode').value;TRA.motif=$('#tra-motif').value;TRA.lim=100;TR.open=null;trOvList(trips())}
+['#tra-per','#tra-mode','#tra-motif'].forEach(function(id){$(id).addEventListener('change',trOvChange)});
+$('#tra-q').addEventListener('input',function(){TRA.q=this.value;TRA.lim=100;trOvList(trips())});
+$('#tra-more').addEventListener('click',function(){TRA.lim+=100;trOvList(trips())});
+$('#tra-reset').addEventListener('click',function(){TRA.per='';TRA.mode='';TRA.motif='';TRA.q='';TRA.lim=100;$('#tra-q').value='';trOv(trips())});
+$('#tra-list').addEventListener('click',trListClick);
+$('#tra-csv').addEventListener('click',function(){
+  var l=trOvFilter(trips());if(!l.length){toast('Aucun trajet à exporter.');return}
+  var rows=l.slice().sort(function(a,b){return a.date<b.date?-1:1}).map(function(t){return [t.date.split('-').reverse().join('/'),t.from,t.to,t.ar?'Aller-retour':'Aller simple',String(t.km||0).replace('.',','),String(tripTotal(t)).replace('.',','),MODES[t.mode]||'',t.cat==='pro'?'Pro':t.cat==='perso'?'Perso':'',t.mode==='train'&&t.price?String(t.price).replace('.',','):'',t.meal?(t.meal==='adm'?'Administratif':'Extérieur'):'',t.meal?String(t.mealN||1):'',t.motif||'']});
+  var csv='\ufeff'+[TR_HEAD].concat(rows).map(function(r){return r.map(function(c){c=String(c);return /[;"\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(';')}).join('\r\n');
+  var url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');
+  a.href=url;a.download='trajets-selection.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},4000);
 });
 /* ---------- sauvegarde ---------- */
 var bkPending=null,bkRepArm=false,bkSnooze=false;
@@ -4201,7 +4254,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v94';
+var APP_VER='v95';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
