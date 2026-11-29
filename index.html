@@ -829,7 +829,7 @@ details.pl-note[open]>summary>span{display:none}
       <p class="note" style="margin:0 0 10px">Simples raccourcis : l’appli ouvre le site dans un nouvel onglet et n’échange aucune donnée avec lui.</p>
       <form class="card editor" id="lk-form" autocomplete="off" hidden>
         <label class="fld">Nom<input id="lk-name" maxlength="60" placeholder="Ex. : Grist"></label>
-        <label class="fld">Adresse (https:// obligatoire)<input id="lk-url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="500" placeholder="https://…"></label>
+        <label class="fld">Adresse (http:// ou https://)<input id="lk-url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="500" placeholder="https://… ou http://192.168.1.20:8123"></label>
         <div class="when"><label class="fld">Catégorie<input id="lk-cat" list="lk-cats" maxlength="40" placeholder="Ex. : Outils"></label><label class="fld">Icône<select id="lk-icon"></select></label></div>
         <datalist id="lk-cats"></datalist>
         <label class="fld" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="lk-fav" style="width:auto"> Favori (affiché dans Aujourd’hui)</label>
@@ -880,7 +880,7 @@ details.pl-note[open]>summary>span{display:none}
         <div class="when"><label class="fld">Répéter (avec une échéance)<select id="pf-rep"></select></label></div>
         <div class="when" id="pf-more" hidden><label class="fld"><span id="pf-bl">Suspendue par</span><input id="pf-by" list="pl-dl" maxlength="120"></label><label class="fld"><span id="pf-dl">Reprise prévue</span><input type="date" id="pf-res"></label></div>
         <label class="fld" style="margin-top:10px">Notes<textarea class="edit" id="pf-notes" rows="2" maxlength="2000" placeholder="Détails, lien, contact…"></textarea></label>
-        <label class="fld">Lien (facultatif, https://)<input id="pf-lien" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="500" placeholder="https://…"></label>
+        <label class="fld">Lien (facultatif, http:// ou https://)<input id="pf-lien" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="500" placeholder="https://…"></label>
         <p class="note err" id="pf-err" hidden style="margin:8px 0 0"></p>
         <div class="actions" style="margin-top:10px"><button type="submit" class="mini primary">Enregistrer</button><button type="button" class="mini" id="pf-cancel">Annuler</button><button type="button" class="mini" id="pf-back" hidden>Renvoyer aux tâches</button></div>
       </form>
@@ -940,7 +940,7 @@ details.pl-note[open]>summary>span{display:none}
             <label class="fld">Format<select id="mt-fmt"><option value="complet">Compte rendu complet</option><option value="court">Synthèse courte</option><option value="mail">Mail de synthèse</option></select></label>
           </div>
           <label class="fld">Modèle de compte rendu<select id="mt-tpl"><option value="">Standard</option><option value="comite">Comité</option><option value="projet">Point projet</option><option value="direction">Réunion avec la direction (courte)</option></select></label>
-          <label class="fld">Lien (facultatif, https://)<input id="mt-lien" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="500" placeholder="https://… (Visio, Docs…)"></label><div id="mt-lien-o" class="chips" style="margin:0" hidden></div>
+          <label class="fld">Lien (facultatif, http:// ou https://)<input id="mt-lien" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="500" placeholder="https://… (Visio, Docs…)"></label><div id="mt-lien-o" class="chips" style="margin:0" hidden></div>
           <label class="fld">Participants (facultatif)<input id="mt-people" maxlength="300" placeholder="Noms séparés par des virgules"></label>
           <div id="mt-prev" class="mtp" hidden></div>
           <label class="fld">Tes notes de réunion<textarea id="mt-notes" rows="8" maxlength="20000" placeholder="Tape ou dicte tes notes en vrac : sujets, décisions, qui fait quoi, dates… Elles sont enregistrées au fur et à mesure."></textarea></label>
@@ -1139,6 +1139,7 @@ details.pl-note[open]>summary>span{display:none}
 .lk-a{display:flex;align-items:center;gap:10px;min-height:44px;color:inherit;text-decoration:none;border-radius:10px}
 .lk-ic{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
 .lk-n{font-weight:600;overflow-wrap:anywhere;line-height:1.25}
+.lk-loc{display:inline-block;font-size:10.5px;font-weight:600;line-height:1;padding:2px 6px;border-radius:8px;border:1px solid var(--line);color:var(--muted);vertical-align:1px}
 .lk-h{display:block;font-size:12px;font-weight:400;color:var(--muted);overflow-wrap:break-word;word-break:normal}
 .lk-act{display:flex;gap:6px;flex-wrap:wrap}
 .lk-act .mini{padding:0 10px}
@@ -3261,17 +3262,37 @@ $('#tra-csv').addEventListener('click',function(){
 });
 /* ---------- liens (v96) : raccourcis, docs kind:'style' avec flag link:true (synchronisés comme les autres données annexes) ---------- */
 function links(){return S.styles.filter(function(x){return x.link})}
-/* sécurité : uniquement https:// ; jamais javascript:, http:, data:… ; les adresses temporaires AgentConnect sont refusées */
-function linkCheck(v){
+/* sécurité : uniquement http:// ou https:// (v104, adresses locales comprises) ; jamais javascript:, data:, vbscript:, file:, blob:… ; les adresses temporaires AgentConnect sont refusées. Ouverture toujours en nouvel onglet (noopener), jamais d'iframe ni de requête automatique. */
+function linkIsLocal(h){
+  h=String(h||'').toLowerCase();
+  if(h==='localhost'||h==='[::1]'||/\.local$/.test(h)||h.indexOf('.')<0)return true;
+  var m=h.match(/^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/);
+  if(!m)return false;var a=+m[1],b=+m[2];
+  return a===127||a===10||(a===192&&b===168)||(a===172&&b>=16&&b<=31)||(a===100&&b>=64&&b<=127);
+}
+function linkCheck(v,noFix){
   v=String(v==null?'':v).trim();
   if(!v)return {ok:false,err:'Indique une adresse.'};
-  if(!/^https:\/\//i.test(v))return {ok:false,err:'Adresse refusée : elle doit commencer par https:// (les adresses javascript:, http:, data:… ne sont pas acceptées).'};
-  var u;try{u=new URL(v)}catch(e){return {ok:false,err:'Adresse invalide : vérifie qu’elle est complète, par exemple https://docs.numerique.gouv.fr/.'}}
-  if(u.protocol!=='https:'||!u.hostname||/\s/.test(v)||u.username||u.password)return {ok:false,err:'Adresse invalide ou non sûre. Utilise une adresse simple en https://.'};
+  if(!/^https?:\/\//i.test(v)){
+    /* adresse sans schéma de type « 192.168.1.20:8123 » ou « mon-site.fr » : on propose de la compléter (http:// si locale, https:// sinon) */
+    var m=!noFix&&v.match(/^([a-z0-9](?:[a-z0-9._-]*[a-z0-9])?)(:\d{1,5})?([\/?#]\S*)?$/i);
+    if(m&&!/^(javascript|data|vbscript|file|blob|about)$/i.test(m[1])){
+      var fx=(linkIsLocal(m[1])?'http://':'https://')+v,cf=linkCheck(fx,true);
+      if(!cf.ok)return cf;
+      return {ok:false,fix:fx,err:'Adresse complétée en '+fx+' : vérifie-la puis valide à nouveau.'};
+    }
+    return {ok:false,err:'Adresse refusée : elle doit commencer par http:// ou https:// (les adresses javascript:, data:, file:… ne sont pas acceptées).'};
+  }
+  var u;try{u=new URL(v)}catch(e){return {ok:false,err:'Adresse invalide : vérifie qu’elle est complète, par exemple https://docs.numerique.gouv.fr/ ou http://192.168.1.20:8123.'}}
+  if((u.protocol!=='https:'&&u.protocol!=='http:')||!u.hostname||/\s/.test(v)||u.username||u.password)return {ok:false,err:'Adresse invalide ou non sûre. Utilise une adresse simple en http:// ou https://.'};
   if(u.hostname==='auth.agentconnect.gouv.fr')return {ok:false,err:'Cette adresse de connexion est temporaire et cessera de fonctionner : utilise plutôt l’adresse du service lui-même.'};
-  return {ok:true,url:v}
+  var loc=linkIsLocal(u.hostname);
+  return {ok:true,url:v,local:loc,warn:u.protocol==='http:'&&!loc}
 }
-function linkHost(u){try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return ''}}
+var LK_WARN='Adresse non chiffrée (http)';
+/* applique la correction proposée dans le champ et renvoie le message (ou '' si pas de correction) */
+function linkApplyFix(el,c){if(c&&c.fix&&el){el.value=c.fix}return c.err}
+function linkHost(u){try{return new URL(u).host.replace(/^www\./,'')}catch(e){return ''}}
 var LK_ICONS={
   link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   doc:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>',
@@ -3299,21 +3320,22 @@ function linksSeed(){
   });
 }
 var LK={edit:null,cat:'',confirmDel:null};
-/* champ facultatif « lien » (tâches, Pilotage, mémos, réunions) : mêmes règles https:// que la page Liens */
+/* champ facultatif « lien » (tâches, Pilotage, mémos, réunions) : mêmes règles http:// ou https:// que la page Liens */
 function lienBtn(u){var c=linkCheck(u);return c.ok?'<a class="lk-open" href="'+esc(c.url)+'" target="_blank" rel="noopener noreferrer" title="'+esc(linkHost(c.url))+'">Ouvrir le lien</a>':''}
-function lienField(id,v){return '<label class="fld">Lien (facultatif, https://)<input id="'+id+'" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="500" placeholder="https://…" value="'+esc(v||'')+'"></label>'}
+function lienField(id,v){return '<label class="fld">Lien (facultatif, http:// ou https://)<input id="'+id+'" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="500" placeholder="https://…" value="'+esc(v||'')+'"></label>'}
 /* lit un champ lien : renvoie {v:'…'} (vide accepté) ou null après avoir affiché le message d'erreur */
 function lienRead(id){
   var el=$('#'+id),v=el?el.value.trim():'';
   if(!v)return {v:''};
-  var c=linkCheck(v);if(!c.ok){toast(c.err,4200);if(el)el.focus();return null}
+  var c=linkCheck(v);if(!c.ok){toast(linkApplyFix(el,c),4200);if(el)el.focus();return null}
+  if(c.warn)setTimeout(function(){toast(LK_WARN,3000)},900);
   return {v:c.url};
 }
 function lkTile(l){
   var c=linkCheck(l.url),fav=!!l.fav;
   return '<div class="card lk-t" data-id="'+esc(l.id)+'">'+
     (c.ok?'<a class="lk-a" href="'+esc(c.url)+'" target="_blank" rel="noopener noreferrer">':'<div class="lk-a lk-bad" title="Adresse non valide : modifie ce lien">')+
-    '<span class="lk-ic">'+lkIcon(l.icon)+'</span><span class="lk-n">'+esc(l.name||linkHost(l.url)||'Lien')+'<span class="lk-h">'+esc(c.ok?linkHost(c.url):'adresse non valide')+'</span></span>'+(c.ok?'</a>':'</div>')+
+    '<span class="lk-ic">'+lkIcon(l.icon)+'</span><span class="lk-n">'+esc(l.name||linkHost(l.url)||'Lien')+'<span class="lk-h">'+esc(c.ok?linkHost(c.url):'adresse non valide')+(c.ok&&c.local?' <span class="lk-loc">local</span>':'')+'</span></span>'+(c.ok?'</a>':'</div>')+
     '<div class="lk-act"><button type="button" class="mini" data-la="fav" aria-pressed="'+fav+'" aria-label="'+(fav?'Retirer des favoris':'Mettre en favori')+'" title="Favori">'+IC.star(fav)+'</button><button type="button" class="mini" data-la="edit">Modifier</button><button type="button" class="mini danger" data-la="del">'+(LK.confirmDel===l.id?'Confirmer':'Supprimer')+'</button></div></div>';
 }
 /* rangée de liens favoris dans « Aujourd'hui » (v98) */
@@ -3353,10 +3375,10 @@ $('#lk-cancel').addEventListener('click',function(){LK.edit=null;$('#lk-form').h
 $('#lk-form').addEventListener('submit',function(e){
   e.preventDefault();
   var c=linkCheck($('#lk-url').value),er=$('#lk-err');
-  if(!c.ok){er.textContent=c.err;er.hidden=false;$('#lk-url').focus();return}
+  if(!c.ok){er.textContent=linkApplyFix($('#lk-url'),c);er.hidden=false;$('#lk-url').focus();return}
   var d={link:true,name:$('#lk-name').value.trim().slice(0,60)||linkHost(c.url),url:c.url,cat:$('#lk-cat').value.trim().slice(0,40),icon:$('#lk-icon').value,fav:$('#lk-fav').checked};
-  if(LK.edit){guard(store.patch(LK.edit,d));toast('Lien modifié')}
-  else{d.created=Date.now();store.addStyle(d);toast('Lien ajouté')}
+  if(LK.edit){guard(store.patch(LK.edit,d));toast('Lien modifié'+(c.warn?' · '+LK_WARN:''),c.warn?3500:undefined)}
+  else{d.created=Date.now();store.addStyle(d);toast('Lien ajouté'+(c.warn?' · '+LK_WARN:''),c.warn?3500:undefined)}
   LK.edit=null;$('#lk-form').hidden=true;renderLinks();
 });
 $('#lk-cf').addEventListener('click',function(e){var b=e.target.closest('[data-lc]');if(!b)return;LK.cat=b.dataset.lc;renderLinks()});
@@ -3371,7 +3393,7 @@ $('#lk-list').addEventListener('click',function(e){
 var VZT={visio:{cat:'visio',label:'Visios',catName:'Visio',icon:'video',open:'Rejoindre',add:'+ Ajouter une visio',one:'visio',ph:'https://visio.numerique.gouv.fr/abc-defg-hij',nph:'Ex. : Réunion d’équipe',notph:'Ex. : code 1234, tous les lundis 9 h',empty:'Aucune visio enregistrée. Ajoute l’adresse de tes salles pour les rejoindre ou les copier en un geste.'},
  docs:{cat:'docs',label:'Docs',catName:'Docs',icon:'doc',open:'Ouvrir',add:'+ Ajouter un document',one:'document',ph:'https://docs.numerique.gouv.fr/docs/…',nph:'Ex. : Compte rendu équipe',notph:'Ex. : à relire avant jeudi',empty:'Aucun document enregistré. Ajoute l’adresse d’un document Docs précis pour l’ouvrir ou la copier en un geste.'},
  grist:{cat:'grist',label:'Grist',catName:'Grist',icon:'table',open:'Ouvrir',add:'+ Ajouter un tableau',one:'tableau',ph:'https://grist.numerique.gouv.fr/o/…',nph:'Ex. : Suivi des demandes',notph:'Ex. : onglet Synthèse',empty:'Aucun tableau enregistré. Ajoute l’adresse d’un tableau Grist précis pour l’ouvrir ou la copier en un geste.'},
- autres:{cat:'autre',label:'Liens',catName:'Autre',icon:'globe',open:'Ouvrir',add:'+ Ajouter un lien',one:'lien',other:true,ph:'https://exemple.fr/…',nph:'Ex. : Mon service (proposé depuis l’adresse)',notph:'Ex. : à garder sous la main',empty:'Aucun autre lien. Ajoute l’adresse de n’importe quel service pour l’ouvrir ou la copier en un geste.'}};
+ autres:{cat:'autre',label:'Liens',catName:'Autre',icon:'globe',open:'Ouvrir',add:'+ Ajouter un lien',one:'lien',other:true,ph:'https://exemple.fr/… ou http://192.168.1.20:8123',nph:'Ex. : Mon service (proposé depuis l’adresse)',notph:'Ex. : à garder sous la main',empty:'Aucun autre lien. Ajoute l’adresse de n’importe quel service pour l’ouvrir ou la copier en un geste.'}};
 var VZ_SVC=[{k:'docs',name:'Docs',url:'https://docs.numerique.gouv.fr/',icon:'doc'},{k:'grist',name:'Grist',url:'https://grist.numerique.gouv.fr/',icon:'table'},{k:'visio',name:'Visio',url:'https://visio.numerique.gouv.fr/',icon:'video'}];
 var VZ={tab:'visio',edit:null,form:false,all:{},menu:null,confirmDel:null,autoName:true};
 function vzItems(t){return links().filter(function(l){var c=String(l.cat||'').trim().toLowerCase();return VZT[t].other?(c!=='visio'&&c!=='docs'&&c!=='grist'):c===VZT[t].cat}).sort(function(a,b){return (a.created||0)-(b.created||0)})}
@@ -3385,14 +3407,14 @@ function vzCopy(txt,btn){
 }
 function vzRow(l){
   var T=VZT[VZ.tab],c=linkCheck(l.url),n=l.name||linkHost(l.url)||T.one,o=VZ.menu===l.id;
-  return '<div class="vz-r" data-id="'+esc(l.id)+'"><div class="vz-top"><span class="lk-ic">'+lkIcon(T.other&&LK_ICONS[l.icon]?l.icon:T.icon,20)+'</span><div class="vz-n">'+esc(n)+(l.note?'<small>'+esc(l.note)+'</small>':'')+(c.ok?'':'<small>adresse non valide : modifie cet élément</small>')+'</div></div>'+
+  return '<div class="vz-r" data-id="'+esc(l.id)+'"><div class="vz-top"><span class="lk-ic">'+lkIcon(T.other&&LK_ICONS[l.icon]?l.icon:T.icon,20)+'</span><div class="vz-n">'+esc(n)+(l.note?'<small>'+esc(l.note)+'</small>':'')+(c.ok&&c.local?'<small><span class="lk-loc">local</span></small>':'')+(c.ok?'':'<small>adresse non valide : modifie cet élément</small>')+'</div></div>'+
     '<div class="vz-act">'+(c.ok?'<a class="mini primary" href="'+esc(c.url)+'" target="_blank" rel="noopener noreferrer">'+T.open+'</a><button type="button" class="mini" data-va="copy">Copier</button><button type="button" class="mini" data-va="copyn">Copier avec le nom</button>':'')+
     '<button type="button" class="mini" data-va="menu" aria-expanded="'+o+'" aria-label="Plus d’actions">⋯</button></div>'+
     (o?'<div class="vz-more"><button type="button" class="mini" data-va="edit">Modifier</button><button type="button" class="mini danger" data-va="del">'+(VZ.confirmDel===l.id?'Confirmer la suppression':'Supprimer')+'</button></div>':'')+'</div>';
 }
 function vzForm(){
   var T=VZT[VZ.tab],l=VZ.edit&&links().find(function(x){return x.id===VZ.edit});
-  return '<form class="vz-f" id="vz-form" autocomplete="off"><label class="fld">Adresse (https://)<input id="vz-url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="500" placeholder="'+esc(T.ph)+'" value="'+esc(l?l.url||'':'')+'"></label>'+
+  return '<form class="vz-f" id="vz-form" autocomplete="off"><label class="fld">Adresse (http:// ou https://)<input id="vz-url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="500" placeholder="'+esc(T.ph)+'" value="'+esc(l?l.url||'':'')+'"></label>'+
     '<label class="fld">Nom<input id="vz-name" maxlength="60" placeholder="'+esc(T.nph)+'" value="'+esc(l?l.name||'':'')+'"></label>'+
     '<label class="fld">Note (facultatif)<input id="vz-note" maxlength="120" placeholder="'+esc(T.notph)+'" value="'+esc(l?l.note||'':'')+'"></label>'+(T.other?'<label class="fld vz-fav" style="flex-direction:row;align-items:center;gap:10px;min-height:44px"><input type="checkbox" id="vz-fav" style="width:22px;height:22px;flex:none"'+(l&&l.fav?' checked':'')+'><span>⭐ Mettre en favori (rangée du haut)</span></label>':'')+
     '<p class="note err" id="vz-err" hidden style="margin:0"></p><div class="actions"><button type="submit" class="mini primary">'+(l?'Mettre à jour':'Enregistrer')+'</button><button type="button" class="mini" id="vz-cancel">Annuler</button></div></form>';
@@ -3420,17 +3442,17 @@ function vzClose(){VZ.form=false;VZ.edit=null;renderVisios()}
     if(e.target.id==='vz-name'){VZ.autoName=!e.target.value.trim();return}
     if(e.target.id==='vz-url'&&VZ.autoName){
       var n=$('#vz-name'),v=e.target.value.trim();
-      n.value=/^https:\/\//i.test(v)?vzGuess(v):'';
+      n.value=/^https?:\/\//i.test(v)?vzGuess(v):'';
     }
   });
   b.addEventListener('submit',function(e){
     e.preventDefault();
     var T=VZT[VZ.tab],c=linkCheck($('#vz-url').value),er=$('#vz-err');
-    if(!c.ok){er.textContent=c.err;er.hidden=false;$('#vz-url').focus();return}
+    if(!c.ok){er.textContent=linkApplyFix($('#vz-url'),c);er.hidden=false;$('#vz-url').focus();return}
     var d={link:true,name:$('#vz-name').value.trim().slice(0,60)||vzGuess(c.url)||T.catName,url:c.url,note:$('#vz-note').value.trim().slice(0,120)};
     if(T.other&&$('#vz-fav'))d.fav=$('#vz-fav').checked;
-    if(VZ.edit){guard(store.patch(VZ.edit,d));toast('Modifié')}
-    else{d.cat=T.other?vzOtherCat():T.catName;d.icon=T.icon;if(!T.other)d.fav=false;d.created=Date.now();store.addStyle(d);toast('Ajouté')}
+    if(VZ.edit){guard(store.patch(VZ.edit,d));toast('Modifié'+(c.warn?' · '+LK_WARN:''),c.warn?3500:undefined)}
+    else{d.cat=T.other?vzOtherCat():T.catName;d.icon=T.icon;if(!T.other)d.fav=false;d.created=Date.now();store.addStyle(d);toast('Ajouté'+(c.warn?' · '+LK_WARN:''),c.warn?3500:undefined)}
     VZ.form=false;VZ.edit=null;renderVisios();try{renderLinks()}catch(x){}try{renderTbLinks()}catch(x){}
   });
   b.addEventListener('click',function(e){
@@ -4478,7 +4500,7 @@ $('#pl-form').addEventListener('submit',function(e){
   if(st&&!by){fail(st==='susp'?'Indiquez ce qui a pris le dessus.':'Indiquez de qui ou de quoi vous attendez une réponse.',$('#pf-by'));return}
   if(st&&!res){fail('Indiquez une date.',$('#pf-res'));return}
   var lc=$('#pf-lien').value.trim();
-  if(lc){var ck=linkCheck(lc);if(!ck.ok){fail(ck.err,$('#pf-lien'));return}lc=ck.url}
+  if(lc){var ck=linkCheck(lc);if(!ck.ok){fail(linkApplyFix($('#pf-lien'),ck),$('#pf-lien'));return}lc=ck.url;if(ck.warn)setTimeout(function(){toast(LK_WARN,3000)},900)}
   var t=f.id?S.tasks.find(function(x){return x.id===f.id}):null;
   var due=dt?((t&&t.due&&t.due.slice(0,10)===dt)?t.due:dt):null;
   var rq=plVal('pf-req'),ow=plVal('pf-own'),LL=plLists();
@@ -4594,7 +4616,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v103';
+var APP_VER='v104';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
