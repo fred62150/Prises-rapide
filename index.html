@@ -1130,6 +1130,8 @@ button.cr-d{font:inherit;color:inherit;cursor:pointer;text-align:center;padding:
 .snaps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .snap{border:1px solid var(--line);border-radius:14px;background:var(--surface-2);padding:10px 12px}
 .snap-r{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px}
+.cr-acts button.cv{opacity:.75;border-style:dashed}
+.tgb{font:inherit;cursor:pointer;color:var(--accent)}
 .snap-c{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:14px}
 </style>
 <script>
@@ -1365,6 +1367,7 @@ function metaHtml(t){
   if(t.est>0&&!t.done)h+='<span class="tg" title="Durée estimée">⏱ '+estLabel(t.est)+'</span>';
   if(t.rep>=1&&!t.done)h+='<span class="tg" title="Date repoussée '+t.rep+' fois">⟳ '+t.rep+'</span>';
   if(t.req)h+='<span class="tg">'+esc(t.req)+'</span>';
+  if(t.mail&&!t.done)h+='<button type="button" class="tg tgb" data-act="openmail" title="Rouvrir le mail dans Zimbra">✉ Ouvrir le mail</button>';
   if(t.repeat&&repLabel(t.repeat))h+='<span class="tg">↻ '+esc(repLabel(t.repeat))+'</span>';
   var n=t.subs?t.subs.length:0;
   if(n)h+='<span class="tg">'+t.subs.filter(function(x){return x.done}).length+'/'+n+'</span>';
@@ -1635,6 +1638,7 @@ $('#list').addEventListener('click',function(e){
     else nd2=ymd(addDays(1))+tail;
     S.open=null;guard(store.patch(id,{due:nd2}));toast('Reporté : '+whenLabel({due:nd2}));
   }
+  else if(act==='openmail'){crOpenRef(t.mail)}
   else if(act==='topil'){S.open=null;guard(store.patch(id,{pil:true,st:'',by:'',resume:''}));toast('Envoyée vers Pilotage : '+t.text)}
   else if(act==='subtoggle'){
     var si=+btn.dataset.si;
@@ -3049,11 +3053,39 @@ function crCatBtns(it){
   var L={vip:'Surveillé',urgent:'Urgent',echeance:'Échéance',traiter:'À traiter',sansrep:'Sans réponse'};
   return '<button type="button" data-cr="catm">Catégorie</button><span class="cr-snz m-cat">'+Object.keys(L).map(function(k){return '<button type="button" data-cr="catt" data-c="'+k+'"'+(it.cat===k?' class="go"':'')+'>'+(it.cat===k?'✓ ':'')+L[k]+'</button>'}).join('')+'<button type="button" data-cr="catt" data-c="auto">Automatique</button>'+(it.adresse?'<label class="cr-snd"><input type="checkbox" class="cr-sndr"> pour tous les mails de cet expéditeur</label>':'')+'</span>';
 }
+/* mail -> tâche / action de pilotage : un mail converti est marqué (pr.crconv), pas de doublon, jamais le corps du mail */
+function crConvGet(it,k){
+  var c=ls.get('crconv',{})[it.id],id=c&&c[k];
+  return id&&S.tasks.some(function(x){return x.id===id})?id:'';
+}
+function crConvBtns(it){
+  var a=crConvGet(it,'task'),b=crConvGet(it,'pil');
+  return '<button type="button" data-cr="task"'+(a?' class="cv" title="Déjà créée : touche pour la retrouver"':'')+'>'+(a?'✓ En tâche':'→ Tâche')+'</button><button type="button" data-cr="pil"'+(b?' class="cv" title="Déjà créée : touche pour la retrouver"':'')+'>'+(b?'✓ En pilotage':'→ Pilotage')+'</button>';
+}
+function crConvSet(it,k,id){
+  var m=ls.get('crconv',{}),lim=Date.now()-90*864e5;
+  Object.keys(m).forEach(function(x){if((m[x].at||0)<lim)delete m[x]});
+  m[it.id]=Object.assign(m[it.id]||{},{at:Date.now()});m[it.id][k]=id;ls.set('crconv',m);
+}
+function crMailRef(it){return {id:it.id,s:it.src||'zimbra',a:it.adresse||'',j:String(it.sujet||'').slice(0,200),n:it.nom||'',u:it.url||''}}
+function crOpenItem(it){
+  var Dz=ls.get('courrier',null);
+  if(it.url)crGo(it.url,'mattermost-pr');
+  else if(it.src!=='mm'){
+    var qz=(it.adresse?'from:'+it.adresse+' ':'')+'subject:"'+String(it.sujet||'').replace(/["()\\:]/g,' ').replace(/\s+/g,' ').trim().slice(0,80)+'"';
+    try{navigator.clipboard.writeText(qz).catch(function(){})}catch(e){}
+    document.documentElement.dataset.prOpen=JSON.stringify({adresse:it.adresse||'',sujet:it.sujet||'',nom:it.nom||''});
+    window.dispatchEvent(new Event('pr-open'));
+    crGo(((Dz&&Dz.zbase)||'https://messagerie.education.gouv.fr')+'/','zimbra-pr');
+    toast('Zimbra s’ouvre et cherche le mail. Sinon, colle la recherche avec ⌘V.');
+  }else toast('Lien indisponible pour ce message');
+}
+function crOpenRef(m){if(m)crOpenItem({id:m.id,src:m.s==='mm'?'mm':'zimbra',adresse:m.a,sujet:m.j,nom:m.n,url:m.u})}
 function crRow(it){
   var lab=CR_LAB;
     var ech=it.echeance?' · échéance '+esc(whenLabel({due:it.echeance})):'';
     return '<div class="cr-i'+(CR.wait[it.id]?' wait':'')+'" data-cat="'+it.cat+'" data-id="'+esc(it.id)+'"><div class="cr-av" style="background:'+crColor(it.nom)+'">'+esc(crInit(it.nom))+'</div><div class="cr-b"><div class="cr-top"><span class="cr-tag">'+lab[it.cat]+'</span><span class="cr-src">'+(it.src==='mm'?'Mattermost':'Mail')+'</span><span>'+esc(it.nom)+' · '+esc(crAgo(it.date))+esc(ech)+'</span></div><strong class="cr-s">'+esc(it.sujet)+'</strong>'+((it.src==='mm'&&it.extrait&&it.extrait.length>(it.sujet||'').length)?'<div class="cr-x">'+esc(it.extrait.length>260?it.extrait.slice(0,260)+'…':it.extrait)+'</div>':'')+(it.raison?'<div class="cr-r">'+esc(it.raison)+'</div>':'')+((it.tags&&it.tags.length)?'<div class="cr-tags">'+it.tags.map(function(g){return '<span class="cr-tg">'+esc(g)+'</span>'}).join('')+'</div>':'')+
-      '<div class="cr-acts"><button type="button" class="go" data-cr="open">Ouvrir</button>'+'<button type="button" data-cr="preview">Aperçu</button>'+'<button type="button" data-cr="task">→ Tâche</button><button type="button" data-cr="pil">→ Pilotage</button>'+(it.src==='mm'?'<button type="button" data-cr="reply">Répondre</button><button type="button" data-cr="hide">Masquer</button><button type="button" data-cr="seen">Vu</button><button type="button" data-cr="mmread">Canal lu</button>':'<button type="button" data-cr="read">Lu</button><button type="button" data-cr="flag">Drapeau</button><button type="button" data-cr="archive">Archiver</button>'+crCatBtns(it)+crTagBtns(it)+'<button type="button" data-cr="snzm">Reporter</button><span class="cr-snz m-snz"><button type="button" data-cr="snz" data-h="2">2 h</button><button type="button" data-cr="snz" data-h="tom">Demain</button><button type="button" data-cr="snz" data-h="mon">Lundi</button></span><button type="button" data-cr="hide">Masquer</button><button type="button" data-cr="trash">Corbeille</button>')+(CR.wait[it.id]?'<em class="cr-wt">en cours…</em>':'')+'</div></div></div>'
+      '<div class="cr-acts"><button type="button" class="go" data-cr="open">Ouvrir</button>'+'<button type="button" data-cr="preview">Aperçu</button>'+crConvBtns(it)+(it.src==='mm'?'<button type="button" data-cr="reply">Répondre</button><button type="button" data-cr="hide">Masquer</button><button type="button" data-cr="seen">Vu</button><button type="button" data-cr="mmread">Canal lu</button>':'<button type="button" data-cr="read">Lu</button><button type="button" data-cr="flag">Drapeau</button><button type="button" data-cr="archive">Archiver</button>'+crCatBtns(it)+crTagBtns(it)+'<button type="button" data-cr="snzm">Reporter</button><span class="cr-snz m-snz"><button type="button" data-cr="snz" data-h="2">2 h</button><button type="button" data-cr="snz" data-h="tom">Demain</button><button type="button" data-cr="snz" data-h="mon">Lundi</button></span><button type="button" data-cr="hide">Masquer</button><button type="button" data-cr="trash">Corbeille</button>')+(CR.wait[it.id]?'<em class="cr-wt">en cours…</em>':'')+'</div></div></div>'
 }
 function renderCourrier(){
   crBadges();
@@ -3248,18 +3280,7 @@ document.addEventListener('click',function(e){
   var imp=it.cat==='urgent'?'urgent':(it.cat==='vip'||it.cat==='echeance')?'important':'';
   var txt=('Répondre à '+it.nom+' : '+it.sujet).slice(0,120),note=(it.src==='mm'?'Mattermost':'Mail')+' · '+it.nom+(it.raison?' · '+it.raison:'');
   var gone=function(){var h=ls.get('crhide',{}),lim=Date.now()-30*864e5;Object.keys(h).forEach(function(k){if(h[k]<lim)delete h[k]});h[it.id]=Date.now();ls.set('crhide',h);renderCourrier()};
-  if(a==='open'){
-    var Dz=ls.get('courrier',null);
-    if(it.url)crGo(it.url,'mattermost-pr');
-    else if(it.src!=='mm'){
-      var qz=(it.adresse?'from:'+it.adresse+' ':'')+'subject:"'+String(it.sujet||'').replace(/["()\\:]/g,' ').replace(/\s+/g,' ').trim().slice(0,80)+'"';
-      try{navigator.clipboard.writeText(qz).catch(function(){})}catch(e){}
-      document.documentElement.dataset.prOpen=JSON.stringify({adresse:it.adresse||'',sujet:it.sujet||'',nom:it.nom||''});
-      window.dispatchEvent(new Event('pr-open'));
-      crGo(((Dz&&Dz.zbase)||'https://messagerie.education.gouv.fr')+'/','zimbra-pr');
-      toast('Zimbra s’ouvre et cherche le mail. Sinon, colle la recherche avec ⌘V.');
-    }else toast('Lien indisponible pour ce message');
-  }
+  if(a==='open'){crOpenItem(it)}
   else if(a==='hide'){gone()}
   else if(a==='tagm'){t.closest('.cr-i').classList.toggle('o-tag')}
   else if(a==='catm'){t.closest('.cr-i').classList.toggle('o-cat')}
@@ -3275,8 +3296,17 @@ document.addEventListener('click',function(e){
     if(a==='snz'){var h=t.dataset.h,d=new Date();if(h==='2')d=new Date(Date.now()+2*36e5);else{d.setHours(8,0,0,0);if(h==='tom')d.setDate(d.getDate()+1);else{do{d.setDate(d.getDate()+1)}while(d.getDay()!==1)}}ex.until=d.getTime()}
     crAct(it,a,ex);
   }
-  else if(a==='task'){guard(store.add({text:txt,done:false,star:false,imp:imp,due:it.echeance||'',remind:null,cat:'pro',notes:note,created:Date.now()}));toast('Tâche créée : '+txt);gone()}
-  else if(a==='pil'){guard(store.add({text:txt,req:it.nom,owner:'',imp:imp,due:it.echeance||'',st:'',by:'',resume:'',notes:note,pil:true,proj:'',step:'',created:Date.now()}));toast('Ajouté à Pilotage : '+txt);gone()}
+  else if(a==='task'||a==='pil'){
+    var ex0=crConvGet(it,a);
+    if(ex0){toast(a==='task'?'Déjà en tâche : je te l’ouvre.':'Déjà dans Pilotage : je te l’ouvre.');
+      if(a==='task'){setView('taches',true)}else{setView('pilotage',true)}
+      return}
+    var nid=newId(),subj=String(it.sujet||'').replace(/\s+/g,' ').trim().slice(0,200)||'(sans objet)',nt=(it.src==='mm'?'Mattermost':'Mail')+' · '+it.nom+(it.raison?' · '+it.raison:'');
+    if(a==='task')guard(store.add({id:nid,text:subj,done:false,star:false,imp:imp,due:it.echeance||'',remind:null,cat:'pro',notes:nt,mail:crMailRef(it),created:Date.now()}));
+    else guard(store.add({id:nid,text:subj,req:it.nom,owner:'',imp:imp,due:it.echeance||'',st:'',by:'',resume:'',notes:nt,pil:true,proj:'',step:'',mail:crMailRef(it),created:Date.now()}));
+    crConvSet(it,a,nid);renderCourrier();
+    toast(a==='task'?'Tâche créée : '+subj:'Ajouté à Pilotage : '+subj);
+  }
 });
 window.addEventListener('storage',function(e){if(e.key==='pr.courrier')renderCourrier()});
 window.addEventListener('pr-courrier',renderCourrier);
@@ -3756,7 +3786,7 @@ function plCard(t){
   if(t.st==='wait'&&t.by)meta.push('En attente de : '+esc(t.by));
   var id=esc(t.id),btn=function(a,l){return '<button type="button" class="mini" data-pa="'+a+'" data-id="'+id+'">'+l+'</button>'};
   var ci=impOf(t),tag=impTag(t),more=!!S.pMore[t.id];
-  var b=btn('done','Terminer')+(t.st?btn('back','Reprendre'):btn('susp','Suspendre')+btn('wait','En attente'));
+  var b=btn('done','Terminer')+(t.st?btn('back','Reprendre'):btn('susp','Suspendre')+btn('wait','En attente'))+(t.mail?btn('openmail','✉ Ouvrir le mail'):'');
   if(!t.st&&plSteps().length>1)b+=btn('step','Étape : '+esc(stepOf(t)));
   b+='<button type="button" class="mini" data-pa="more" data-id="'+id+'" aria-expanded="'+more+'">'+(more?'Moins':'Plus')+'</button>';
   if(more){
@@ -3816,6 +3846,7 @@ $('#p-pilotage').addEventListener('click',function(e){
   else if(a==='done')toggleTask(t,id);
   else if(a==='edit')plFormOpen(id);
   else if(a==='note')plNoteOpen(id);
+  else if(a==='openmail'){crOpenRef(t.mail)}
   else if(a==='more'){S.pMore[id]=!S.pMore[id];renderPilot()}
   else if(a==='chk'){S.pOpenChk[id]=true;renderPilot()}
   else if(a==='sub'){var si=+b.dataset.si,ns=(t.subs||[]).map(function(x){return {t:x.t,done:!!x.done}});if(ns[si]){ns[si].done=!ns[si].done;S.pOpenChk[id]=true;guard(store.patch(id,{subs:ns}))}}
@@ -4002,7 +4033,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v83';
+var APP_VER='v84';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
