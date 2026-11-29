@@ -1008,7 +1008,8 @@ details.pl-note[open]>summary>span{display:none}
         <label class="fld">Demandeurs<textarea class="edit" id="pls-req" rows="4" maxlength="3000" placeholder="Direction&#10;Service RH"></textarea></label>
         <label class="fld">Porteurs<textarea class="edit" id="pls-own" rows="4" maxlength="3000" placeholder="Moi&#10;Équipe support"></textarea></label>
         <label class="fld">Étapes du Pilotage (une par ligne, dans l’ordre des colonnes)<textarea class="edit" id="pls-steps" rows="4" maxlength="600" placeholder="À cadrer&#10;En cours&#10;À valider"></textarea></label>
-        <p class="note" style="margin:0 0 8px">« En cours » existe toujours (placé en premier si tu ne l’écris pas). « En attente » et « Suspendue » restent à part. Renommer une étape remet ses actions dans « En cours ».</p>
+        <p class="note" id="pls-warn" style="margin:0 0 8px" hidden>Ces noms sont déjà des colonnes fixes (En attente, Suspendues) ou la fin d’une action : ils sont ignorés. <button type="button" class="mini" id="pls-strip">Les retirer de la liste</button></p>
+        <p class="note" style="margin:0 0 8px">« En cours » existe toujours (placé en premier si tu ne l’écris pas). « En attente », « Suspendue » et « Terminée » sont des statuts fixes : inutile de les écrire ici, ils sont ignorés. Renommer une étape remet ses actions dans « En cours ».</p>
         <div class="actions" style="padding:0"><button type="button" class="mini primary" id="pls-save">Enregistrer les listes</button></div>
       </div>
       <div class="card editor">
@@ -4415,7 +4416,10 @@ function projDocs(n){return S.styles.filter(function(x){return (x.memo||x.meet)&
 function projSelect(m,attr){if(!plProjects().length&&!m.proj)return '';return '<label class="mini" style="display:inline-flex;align-items:center;gap:6px">Projet <select '+attr+' aria-label="Projet">'+projOptions(m.proj||'')+'</select></label>'}
 function plSaveProjects(a){a=plClean(a).slice(0,50);var d=S.styles.find(function(x){return x.plist});if(d)guard(store.patch(d.id,{projects:a}));else guard(store.addStyle({plist:true,created:0,req:[],own:[],projects:a}))}
 function projOptions(sel){var l=plProjects().slice();if(sel&&l.indexOf(sel)<0)l.push(sel);return '<option value="">(aucun)</option>'+l.map(function(x){return '<option value="'+esc(x)+'"'+(x===sel?' selected':'')+'>'+esc(x)+'</option>'}).join('')}
-function plSteps(){var a=plLists().steps.slice();if(a.indexOf('En cours')<0)a.unshift('En cours');return a}
+/* v108 : « En attente », « Suspendue(s) », « Terminée(s) » sont des statuts fixes : ignorés à l'affichage (la liste enregistrée n'est jamais modifiée) */
+function plStepKey(n){return String(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim().replace(/s$/,'')}
+function plStepIgn(n){var k=plStepKey(n);return k==='en attente'||k==='suspendue'||k==='terminee'||k==='termine'}
+function plSteps(){var a=plLists().steps.filter(function(n){return !plStepIgn(n)});if(a.indexOf('En cours')<0)a.unshift('En cours');return a}
 function stepOf(t){return t.step&&plSteps().indexOf(t.step)>=0?t.step:'En cours'}
 function plClean(a){var o=[];(a||[]).forEach(function(x){x=String(x||'').trim().slice(0,60);if(x&&o.indexOf(x)<0)o.push(x)});return o.slice(0,100)}
 function plSaveLists(req,own,steps){
@@ -4435,7 +4439,14 @@ function renderPls(){
   if(c&&document.activeElement!==c)c.value=(L.steps.length?L.steps:['En cours']).join('\n');
   if(document.activeElement!==a)a.value=L.req.join('\n');
   if(document.activeElement!==b)b.value=L.own.join('\n');
+  plStepsWarn();
 }
+function plStepsWarn(){var c=$('#pls-steps'),w=$('#pls-warn');if(!c||!w)return;w.hidden=!c.value.split('\n').some(plStepIgn)}
+$('#pls-steps').addEventListener('input',plStepsWarn);
+$('#pls-strip').addEventListener('click',function(){
+  var c=$('#pls-steps'),n=c.value.split('\n').filter(function(x){return !plStepIgn(x)}),L=plLists();
+  c.value=n.join('\n');plSaveLists(L.req,L.own,n);plStepsWarn();toast('Liste nettoyée');
+});
 $('#pls-save').addEventListener('click',function(){
   plSaveLists($('#pls-req').value.split('\n'),$('#pls-own').value.split('\n'),$('#pls-steps').value.split('\n'));
   $('#pls-req').blur();$('#pls-own').blur();$('#pls-steps').blur();toast('Listes enregistrées');setTimeout(renderPls,50);
@@ -4741,7 +4752,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v107';
+var APP_VER='v108';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
@@ -5726,7 +5737,7 @@ function kbHtml(){
   var nz=function(i,n){return (n==null?i.length:n)>0},anyFull=STEPS.some(function(n){return nz(open.filter(function(t){return stepOf(t)===n}))})||done.length>0;
   var col=function(title,items,key,n){var cnt=n==null?items.length:n,emp=cnt===0&&anyFull,fold=emp&&!KB.x[key];return '<section class="kb-col'+(emp?' kb-empty':'')+(fold?' kb-fold':'')+'" data-ks="'+esc(key)+'" aria-label="'+esc(title)+(fold?' : vide, toucher pour déplier':'')+'"'+(fold?' tabindex="0" role="button" aria-expanded="false" title="'+esc(title)+' : vide (toucher pour déplier)"':'')+'><h3 class="kb-ch">'+esc(title)+'<em>'+(n==null?items.length:n)+'</em></h3>'+(items.length?'<ul class="rows">'+items.map(function(t){return kbRow(t,drag)}).join('')+'</ul>':'<p class="kb-e">Aucune tâche</p>')+'</section>'};
   var L=plLists(),ed='';
-  if(KB.edit)ed='<div class="card kb-ed"><label class="fld">Statuts (un par ligne, dans l’ordre). « En cours » est toujours le premier.<textarea id="kb-st" rows="5" maxlength="600">'+esc((L.steps.length?L.steps:['En cours']).join('\n'))+'</textarea></label><p class="note" style="margin:0">Ce sont aussi les étapes de Pilotage. Retirer un statut ne supprime rien : ses tâches repassent « En cours ».</p><div class="actions" style="padding:0"><button type="button" class="mini primary" data-kb="save">Enregistrer</button><button type="button" class="mini" data-kb="cancel">Annuler</button></div></div>';
+  if(KB.edit)ed='<div class="card kb-ed"><label class="fld">Statuts (un par ligne, dans l’ordre). « En cours » est toujours le premier.<textarea id="kb-st" rows="5" maxlength="600">'+esc((L.steps.length?L.steps:['En cours']).join('\n'))+'</textarea></label><p class="note" style="margin:0">Ce sont aussi les étapes de Pilotage. Retirer un statut ne supprime rien : ses tâches repassent « En cours ». « En attente », « Suspendue » et « Terminée » sont des statuts fixes : ils sont ignorés ici.</p><div class="actions" style="padding:0"><button type="button" class="mini primary" data-kb="save">Enregistrer</button><button type="button" class="mini" data-kb="cancel">Annuler</button></div></div>';
   return '<div class="kb"><div class="kb-bar"><span class="note" style="margin:0">'+(drag?'Glisse une tâche dans une colonne pour changer son statut.':'Dans les options d’une tâche : « Étape » change son statut.')+'</span><button type="button" class="mini" data-kb="edit">'+(KB.edit?'Fermer':'Modifier les statuts')+'</button></div>'+ed+
     '<div class="kb-board" style="--kn:'+(STEPS.length+1)+'">'+STEPS.map(function(n){return col(n,open.filter(function(t){return stepOf(t)===n}).sort(cmp),n)}).join('')+col('Terminées',done.slice(0,15),'__done',done.length)+'</div></div>';
 }
