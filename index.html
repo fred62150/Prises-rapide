@@ -841,20 +841,28 @@ details.pl-note[open]>summary>span{display:none}
     </section>
 
     <section class="panel" id="p-tb" aria-label="Tableau de bord">
+      <div class="tb-strip" id="tb-strip"><div class="tb-pills" id="tb-pills" role="status" aria-label="Pastilles d’information"></div><div class="tb-svc lk-row" id="tb-svc" aria-label="Accès fixes"></div>
+      <div id="tb-links" class="lk-row" hidden aria-label="Liens favoris"></div>
+      </div>
       <h2 class="tb-date" id="tb-date"></h2>
       <div class="tb-bar"><div class="seg" id="tb-src" role="group" aria-label="Afficher"><button type="button" data-ts="" aria-pressed="true">Tout</button><button type="button" data-ts="task" aria-pressed="false">Tâches</button><button type="button" data-ts="pil" aria-pressed="false">Pilotage</button></div><div class="tb-new"><button type="button" class="mini primary" id="tb-nt">+ Tâche</button><button type="button" class="mini primary" id="tb-np">+ Pilotage</button></div></div>
       <div class="tb-tiles" id="tb-tiles"></div>
-      <div id="tb-links" class="lk-row" hidden aria-label="Liens favoris"></div>
-      <section class="card vz" id="tb-visio" aria-label="Accès rapide"></section>
-      <div id="tb-rel"></div>
-      <div id="tb-plan"></div>
-      <div id="tb-load"></div>
-      <div id="tb-rev"></div>
-      <div id="tb-drag"></div>
-      <div id="tb-ev"></div>
-      <div id="tb-cr"></div>
-      <div id="tb-list"></div>
-      <div id="tb-watch"></div>
+      <div class="tb-cols" id="tb-cols">
+        <div class="tb-col tb-l" id="tb-l">
+        <div id="tb-ev"></div>
+        <div id="tb-plan"></div>
+        <div id="tb-cr"></div>
+        <div id="tb-list"></div>
+        <div id="tb-watch"></div>
+        </div>
+        <div class="tb-col tb-r" id="tb-r">
+        <div id="tb-load"></div>
+        <div id="tb-rel"></div>
+        <section class="card vz" id="tb-visio" aria-label="Accès rapide"></section>
+        <div id="tb-rev"></div>
+        <div id="tb-drag"></div>
+        </div>
+      </div>
     </section>
     <section class="panel" id="p-courrier" aria-label="Courrier">
       <div class="cr-head"><div><h2 class="tb-date" id="cr-title">Courrier</h2><div class="cr-sub" id="cr-sub"></div></div><div class="seg" id="cr-src" role="group" aria-label="Source"><button type="button" data-cs="" aria-pressed="true">Tout</button><button type="button" data-cs="zimbra" aria-pressed="false">Mails</button><button type="button" data-cs="mm" aria-pressed="false">Mattermost</button></div></div>
@@ -1352,6 +1360,56 @@ li.task[draggable=true]{cursor:grab}li.task.dragging{opacity:.4}
   /* confort de lecture : texte courant et champs seuls ne s'étirent pas */
   .cr-x,.cr-s,.cr-sub,.memo-t,#p-reglages .hint,#p-reglages p,#p-relecture p,#p-carnet p{max-width:var(--read-w)}
   #draft,#oneoff{max-width:100%}
+}
+/* ---- v106 : écran Aujourd'hui : pastilles, deux colonnes (ordinateur), Accès rapide replié ; en dessous de 900 px l'ordre d'origine est conservé ---- */
+.tb-pill{display:inline-flex;align-items:center;gap:6px;min-height:40px;max-width:100%;padding:0 4px 0 12px;border:1px solid var(--accent);border-radius:999px;background:var(--surface);font-size:13px}
+.tb-pt{min-width:0}
+.tb-pa{min-height:32px;padding:0 12px;border-radius:999px;border:0;background:var(--accent);color:var(--accent-fg);font-weight:600;font-size:12.5px}
+.tb-px{flex:none;width:40px;height:40px;border:0;background:none;color:var(--muted);font-size:20px;line-height:1;border-radius:50%}
+.vz-fold{display:none}
+@media (max-width:899px){
+  #p-tb .tb-strip,#p-tb .tb-cols,#p-tb .tb-col,#p-tb .tb-pills{display:contents}
+  #tb-svc{display:none}
+  #tb-date{order:1}#p-tb .tb-bar{order:2}#tb-tiles{order:3}#tb-links{order:4}#tb-visio{order:5}#tb-rel{order:6}#tb-plan{order:7}#tb-load{order:8}#tb-rev{order:9}#tb-drag{order:10}#tb-ev{order:11}#tb-cr{order:12}#tb-list{order:13}#tb-watch{order:14}
+  .tb-pill{align-self:flex-start}
+}
+@media (min-width:900px){
+  #p-tb{gap:12px}
+  .tb-strip{display:flex;align-items:center;gap:8px;overflow-x:auto;padding:2px 0;flex:none;scrollbar-width:thin}
+  .tb-strip:has(#tb-links.wrap){flex-wrap:wrap;overflow:visible}
+  .tb-pills{display:flex;align-items:center;gap:8px;flex:none}
+  .tb-pills:empty{display:none}
+  .tb-pill{white-space:nowrap}
+  .tb-svc{display:flex;flex:none;overflow:visible;padding:0 8px 0 0;border-right:1px solid var(--line)}
+  #tb-links{overflow:visible;flex:none;padding:0}
+  #tb-links[hidden]{display:none}
+  .tb-strip .lk-row .lk-chip,.tb-svc .lk-chip{min-height:40px}
+  .tb-strip .lk-row .lk-chip .lk-ic{width:28px;height:28px}
+  .tb-cols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px 20px;align-items:start}
+  .tb-col{display:flex;flex-direction:column;gap:10px;min-width:0}
+  .tb-col>:empty{display:none}
+  .tb-col>*{margin-top:0!important}
+  #p-tb .tb-sec{margin:0 0 6px}
+  #p-tb .tb-more{margin:0 0 4px}
+  #p-tb .tb-t{padding:6px 2px 5px}
+  #p-tb .tb-i{padding:7px 10px;margin-bottom:4px}
+  #p-tb .plan-card{padding:10px 12px;margin:0}
+  #p-tb .card.empty{padding:8px 12px}
+  #p-tb .evt{padding:5px 0;gap:8px}
+  #tb-ev>.card{padding:0 12px!important;margin-bottom:0!important}
+  #tb-visio{padding:10px 12px;gap:8px}
+  /* Accès rapide : replié = une ligne titre + compteurs */
+  #tb-visio .vz-svc{display:none}
+  #tb-visio .vz-h:first-child h3{display:none}
+  #tb-visio .vz-fold{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:0 4px;border:0;background:none;text-align:left;font:600 15px var(--font-display);color:var(--fg)}
+  .vz-cnt{flex:1;min-width:0;font:400 12.5px var(--font-body);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .vz-chev{color:var(--muted)}
+  #tb-visio[data-fold="1"]>:not(.vz-h:first-child){display:none}
+  /* bandeaux d'alerte (rappels de tâche) en pastilles sur une ligne */
+  body:has(#panels[data-view="tb"]) #alerts{flex-direction:row;overflow-x:auto;gap:8px;margin-bottom:10px}
+  body:has(#panels[data-view="tb"]) #alerts:empty{margin:0}
+  body:has(#panels[data-view="tb"]) #alerts .alert{flex:none;min-height:40px;padding:2px 6px 2px 12px;border-radius:999px;gap:8px}
+  body:has(#panels[data-view="tb"]) #alerts .amain{flex-direction:row;align-items:baseline;gap:8px}
 }
 </style>
 <script>
@@ -3436,11 +3494,19 @@ function vzForm(){
     '<label class="fld">Note (facultatif)<input id="vz-note" maxlength="120" placeholder="'+esc(T.notph)+'" value="'+esc(l?l.note||'':'')+'"></label>'+('<label class="fld vz-fav" style="flex-direction:row;align-items:center;gap:10px;min-height:44px"><input type="checkbox" id="vz-fav" style="width:22px;height:22px;flex:none"'+(l&&l.fav?' checked':'')+'><span>⭐ Mettre en favori (rangée du haut)</span></label>')+
     '<p class="note err" id="vz-err" hidden style="margin:0"></p><div class="actions"><button type="submit" class="mini primary">'+(l?'Mettre à jour':'Enregistrer')+'</button><button type="button" class="mini" id="vz-cancel">Annuler</button></div></form>';
 }
+function renderTbSvc(){
+  var b=$('#tb-svc');if(!b)return;
+  b.innerHTML=VZ_SVC.map(function(x){return '<a class="lk-chip" href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer"><span class="lk-ic">'+lkIcon(x.icon,16)+'</span>'+esc(x.name)+'</a>'}).join('');
+}
+/* v106 : Accès rapide replié par défaut sur ordinateur (clé pr.vzopen) */
+function vzFoldOpen(){return ls.get('vzopen',false)===true}
 function renderVisios(){
   var b=$('#tb-visio');if(!b)return;
+  try{renderTbSvc()}catch(e){}
+  b.dataset.fold=vzFoldOpen()?'0':'1';
   if(VZ.form&&b.querySelector('#vz-form'))return;
   var T=VZT[VZ.tab],v=vzItems(VZ.tab),big=v.length>5&&!VZ.all[VZ.tab],shown=big?v.slice(0,3):v;
-  b.innerHTML='<div class="vz-h"><h3>Accès rapide</h3></div>'+
+  b.innerHTML='<div class="vz-h"><h3>Accès rapide</h3><button type="button" class="vz-fold" data-va="fold" aria-expanded="'+vzFoldOpen()+'" title="'+(vzFoldOpen()?'Replier':'Déplier')+' l’accès rapide"><span class="vz-ft">Accès rapide</span><span class="vz-cnt">'+Object.keys(VZT).map(function(k){return VZT[k].label+' '+vzItems(k).length}).join(' · ')+'</span><span class="vz-chev" aria-hidden="true">'+(vzFoldOpen()?'▴':'▾')+'</span></button></div>'+
     '<div class="vz-svc">'+VZ_SVC.map(function(x){return '<a class="lk-chip" href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer"><span class="lk-ic">'+lkIcon(x.icon,16)+'</span>'+esc(x.name)+'</a>'}).join('')+'</div>'+
     '<div class="seg vz-tabs" role="group" aria-label="Mes accès">'+Object.keys(VZT).map(function(k){return '<button type="button" data-va="tab" data-t="'+k+'" aria-pressed="'+(VZ.tab===k)+'">'+VZT[k].label+(vzItems(k).length?' ('+vzItems(k).length+')':'')+'</button>'}).join('')+'</div>'+
     '<div class="vz-h"><h3>Mes '+T.label.toLowerCase()+'</h3><button type="button" class="mini primary" data-va="add">'+T.add+'</button></div>'+
@@ -3475,6 +3541,7 @@ function vzClose(){VZ.form=false;VZ.edit=null;renderVisios()}
   b.addEventListener('click',function(e){
     if(e.target.id==='vz-cancel'){vzClose();return}
     var x=e.target.closest('[data-va]');if(!x)return;var k=x.dataset.va;
+    if(k==='fold'){ls.set('vzopen',!vzFoldOpen());renderVisios();return}
     if(k==='tab'){if(VZ.tab!==x.dataset.t){VZ.tab=x.dataset.t;VZ.form=false;VZ.edit=null;VZ.menu=null;VZ.confirmDel=null;renderVisios()}return}
     if(k==='add'){vzOpenForm(null);return}
     if(k==='all'){VZ.all[VZ.tab]=!VZ.all[VZ.tab];renderVisios();return}
@@ -3497,7 +3564,7 @@ function renderBk(){
   var last=ls.get('lastbk',0);
   $('#bk-state').textContent=last?'Dernière sauvegarde : '+bkDate(last)+(bkAge()>=1?' (il y a '+bkAge()+' j)':'')+'.':'Aucune sauvegarde faite pour l’instant.';
   var due=(S.tasks.length+S.styles.length>0)&&bkAge()>=7&&!bkSnooze&&!(ls.get('bksnz',0)>Date.now());
-  $('#bk-banner').hidden=!due;try{snapRender()}catch(e){}
+  $('#bk-banner').hidden=!due;try{snapRender()}catch(e){}try{renderTbPills()}catch(e){}
   if(due)$('#bk-banner-t').textContent=last?'Dernière sauvegarde il y a '+bkAge()+' jours.':'Pense à faire une première sauvegarde.';
 }
 async function bkExport(){
@@ -3922,6 +3989,7 @@ function tbWatch(t){
 function renderTB(){
   var box=$('#tb-tiles');if(!box)return;
   try{stTrack()}catch(e){}
+  try{renderTbPills()}catch(e){}
   try{planRender()}catch(e){}
   try{revRender()}catch(e){}
   try{loadRender()}catch(e){}
@@ -3951,6 +4019,24 @@ function renderTB(){
   var lim=ymd(addDays(2)),w=F?[]:open.filter(function(t){return t.st&&t.resume&&t.resume<=lim}).sort(function(a,b){return a.resume<b.resume?-1:1}).slice(0,6);
   wch.innerHTML=w.length?'<div class="tb-sec" style="margin-top:6px">À surveiller<em>'+w.length+'</em></div>'+w.map(tbWatch).join(''):'';
 }
+/* ---------- v106 : pastilles fermables en haut d'Aujourd'hui (état mémorisé dans pr.pillx ; réapparition quand la condition change) ---------- */
+function pillX(){var o=ls.get('pillx',{});return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}
+function pillList(){
+  var L=[],x=pillX();
+  var last=ls.get('lastbk',0),sig='bk|'+(last||ls.get('bkfirst',0));
+  if((S.tasks.length+S.styles.length>0)&&bkAge()>=7&&x.bk!==sig)L.push({k:'bk',sig:sig,t:last?'Dernière sauvegarde il y a '+bkAge()+' jours':'Pas encore de sauvegarde',a:'Sauvegarder',ac:'bkgo'});
+  if(typeof APP_VER==='string'&&x.ver!==APP_VER)L.push({k:'ver',sig:APP_VER,t:'Appli à jour : '+APP_VER});
+  return L;
+}
+function renderTbPills(){
+  var b=$('#tb-pills');if(!b)return;
+  b.innerHTML=pillList().map(function(p){return '<span class="tb-pill" data-k="'+p.k+'" data-sig="'+esc(p.sig)+'"><span class="tb-pt">'+esc(p.t)+'</span>'+(p.a?'<button type="button" class="tb-pa" data-pa="'+p.ac+'">'+esc(p.a)+'</button>':'')+'<button type="button" class="tb-px" data-pa="x" aria-label="Fermer cette pastille" title="Fermer">×</button></span>'}).join('');
+}
+$('#tb-pills').addEventListener('click',function(e){
+  var a=e.target.closest('[data-pa]');if(!a)return;
+  if(a.dataset.pa==='bkgo'){bkExport();return}
+  var p=a.closest('.tb-pill');if(!p)return;var o=pillX();o[p.dataset.k]=p.dataset.sig;ls.set('pillx',o);renderTbPills();
+});
 $('#p-tb').addEventListener('click',function(e){
   var tf=e.target.closest('[data-tf]');if(tf){S.tbF=S.tbF===tf.dataset.tf?'':tf.dataset.tf;renderTB();return}
   var ts=e.target.closest('[data-ts]');if(ts){S.tbSrc=ts.dataset.ts;ls.set('tbsrc',S.tbSrc);renderTB();return}
@@ -4634,7 +4720,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v105';
+var APP_VER='v106';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
