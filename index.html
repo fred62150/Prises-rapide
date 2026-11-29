@@ -807,6 +807,23 @@ details.pl-note[open]>summary>span{display:none}
       <details class="card hist"><summary id="tr-rsum">Distances mémorisées</summary><div class="editor" id="tr-routes"></div></details>
     </section>
 
+    <section class="panel" id="p-liens" aria-label="Liens">
+      <button type="button" class="back" data-back>‹ Retour aux tâches</button>
+      <div class="lk-head"><h2 class="tb-date" style="margin:0">Liens</h2><button type="button" class="mini primary" id="lk-add">+ Ajouter un lien</button></div>
+      <p class="note" style="margin:0 0 10px">Simples raccourcis : l’appli ouvre le site dans un nouvel onglet et n’échange aucune donnée avec lui.</p>
+      <form class="card editor" id="lk-form" autocomplete="off" hidden>
+        <label class="fld">Nom<input id="lk-name" maxlength="60" placeholder="Ex. : Grist"></label>
+        <label class="fld">Adresse (https:// obligatoire)<input id="lk-url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="500" placeholder="https://…"></label>
+        <div class="when"><label class="fld">Catégorie<input id="lk-cat" list="lk-cats" maxlength="40" placeholder="Ex. : Outils"></label><label class="fld">Icône<select id="lk-icon"></select></label></div>
+        <datalist id="lk-cats"></datalist>
+        <label class="fld" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="lk-fav" style="width:auto"> Favori (affiché dans Aujourd’hui)</label>
+        <p class="note err" id="lk-err" hidden style="margin:0"></p>
+        <div class="actions"><button type="submit" class="mini primary" id="lk-save">Enregistrer</button><button type="button" class="mini" id="lk-cancel">Annuler</button></div>
+      </form>
+      <div class="chips" id="lk-cf" hidden role="group" aria-label="Catégories"></div>
+      <div id="lk-list"></div>
+    </section>
+
     <section class="panel" id="p-tb" aria-label="Tableau de bord">
       <h2 class="tb-date" id="tb-date"></h2>
       <div class="tb-bar"><div class="seg" id="tb-src" role="group" aria-label="Afficher"><button type="button" data-ts="" aria-pressed="true">Tout</button><button type="button" data-ts="task" aria-pressed="false">Tâches</button><button type="button" data-ts="pil" aria-pressed="false">Pilotage</button></div><div class="tb-new"><button type="button" class="mini primary" id="tb-nt">+ Tâche</button><button type="button" class="mini primary" id="tb-np">+ Pilotage</button></div></div>
@@ -1087,10 +1104,32 @@ details.pl-note[open]>summary>span{display:none}
   <button class="tab" id="tab-carnet" aria-label="Carnet" title="Carnet"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>Carnet</button>
   <button class="tab" id="tab-relecture" aria-label="Messages" title="Messages"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg>Messages</button>
   <button class="tab" id="tab-trajets" aria-label="Trajets" title="Trajets"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></svg>Trajets</button>
+  <button class="tab" id="tab-liens" aria-label="Liens" title="Liens"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Liens</button>
   <button class="tab tab-end" id="tab-reglages" aria-label="Réglages" title="Réglages"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>Réglages</button>
 </nav>
 <div class="toast" id="toast" role="status"></div>
 
+<style id="liens">
+.panels:not([data-view="liens"]) #p-liens{display:none}
+.panels[data-view="liens"] .panel:not(#p-liens){display:none}
+@media (min-width:900px){.panels[data-view="liens"]{grid-template-columns:minmax(0,820px)}}
+.lk-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.lk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:6px 0 14px}
+.lk-t{display:flex;flex-direction:column;gap:8px;padding:12px}
+.lk-a{display:flex;align-items:center;gap:10px;min-height:44px;color:inherit;text-decoration:none;border-radius:10px}
+.lk-ic{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.lk-n{font-weight:600;overflow-wrap:anywhere;line-height:1.25}
+.lk-h{display:block;font-size:12px;font-weight:400;color:var(--muted);overflow-wrap:break-word;word-break:normal}
+.lk-act{display:flex;gap:6px;flex-wrap:wrap}
+.lk-act .mini{padding:0 10px}
+.lk-act .mini[aria-pressed="true"]{color:var(--star)}
+.lk-cat{font:600 13px var(--font-display);color:var(--muted);margin:10px 0 0}
+.lk-bad{opacity:.6}
+.lk-row{display:flex;gap:8px;overflow-x:auto;padding:2px 0}
+.lk-row .lk-chip{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 8px;border-radius:22px;border:1px solid var(--line);background:var(--surface);color:inherit;text-decoration:none;font-weight:600;font-size:14px}
+.lk-row .lk-chip .lk-ic{width:30px;height:30px;border-radius:50%}
+.lk-open{display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);color:var(--accent);text-decoration:none;font-size:13.5px;font-weight:600}
+</style>
 <style id="courrier">
 .panels:not([data-view="courrier"]):not([data-view="mails"]):not([data-view="mm"]) #p-courrier{display:none}
 .panels[data-view="courrier"] .panel:not(#p-courrier),.panels[data-view="mails"] .panel:not(#p-courrier),.panels[data-view="mm"] .panel:not(#p-courrier){display:none}
@@ -1431,7 +1470,7 @@ async function sync(){
     S.styles=styles.concat(keepS).sort(function(a,b){return (a.created||0)-(b.created||0)});
     persistLocal();S.sync='ok';
   }catch(e){S.sync=(e&&e.code==='auth')?'auth':'err'}
-  syncing=false;renderSync();renderTasks();renderStyles();renderCal();renderMemos();renderMtList();
+  syncing=false;renderSync();renderTasks();renderStyles();renderCal();renderMemos();renderMtList();try{if(S.tab==='liens')linksSeed()}catch(e){}
 }
 
 function renderSync(){
@@ -1876,10 +1915,10 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeIcs();
 
 /* ---------- relecture : styles ---------- */
 function nocal(x){return !x.cal}
-function allStyles(){return PRESETS.concat(S.styles.filter(function(s){return !s.tpl&&!s.trip&&!s.route&&!s.cal&&!s.memo&&!s.meet&&!s.plist}))}
+function allStyles(){return PRESETS.concat(S.styles.filter(function(s){return !s.tpl&&!s.trip&&!s.route&&!s.cal&&!s.memo&&!s.meet&&!s.plist&&!s.link}))}
 function curStyle(){return allStyles().find(function(s){return s.id===S.styleId})}
 function renderStyles(){
-  renderHist();renderTrips();
+  renderHist();renderTrips();try{renderLinks()}catch(e){}
   var h='';
   allStyles().forEach(function(s){h+='<button type="button" class="chip" data-s="'+esc(s.id)+'" aria-pressed="'+(S.styleId===s.id)+'">'+esc(s.name)+'</button>'});
   h+='<button type="button" class="chip" data-s="__new">+ Nouveau style</button>';
@@ -2577,7 +2616,7 @@ $('#copy-ex').addEventListener('click',function(){
 });
 
 /* ---------- onglets ---------- */
-var VIEWS=['taches','relecture','trajets','carnet','reglages','pilotage','tb','projets','courrier','mails','mm'];
+var VIEWS=['taches','relecture','trajets','carnet','reglages','pilotage','tb','projets','courrier','mails','mm','liens'];
 
 /* ---------- étape 3 : extraire des tâches / aider à répondre ---------- */
 var X={busy:false,error:'',items:null,note:'',mode:ls.get('mode','review')};
@@ -3112,6 +3151,95 @@ $('#tra-csv').addEventListener('click',function(){
   var url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');
   a.href=url;a.download='trajets-selection.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},4000);
 });
+/* ---------- liens (v96) : raccourcis, docs kind:'style' avec flag link:true (synchronisés comme les autres données annexes) ---------- */
+function links(){return S.styles.filter(function(x){return x.link})}
+/* sécurité : uniquement https:// ; jamais javascript:, http:, data:… ; les adresses temporaires AgentConnect sont refusées */
+function linkCheck(v){
+  v=String(v==null?'':v).trim();
+  if(!v)return {ok:false,err:'Indique une adresse.'};
+  if(!/^https:\/\//i.test(v))return {ok:false,err:'Adresse refusée : elle doit commencer par https:// (les adresses javascript:, http:, data:… ne sont pas acceptées).'};
+  var u;try{u=new URL(v)}catch(e){return {ok:false,err:'Adresse invalide : vérifie qu’elle est complète, par exemple https://docs.numerique.gouv.fr/.'}}
+  if(u.protocol!=='https:'||!u.hostname||/\s/.test(v)||u.username||u.password)return {ok:false,err:'Adresse invalide ou non sûre. Utilise une adresse simple en https://.'};
+  if(u.hostname==='auth.agentconnect.gouv.fr')return {ok:false,err:'Cette adresse de connexion est temporaire et cessera de fonctionner : utilise plutôt l’adresse du service lui-même.'};
+  return {ok:true,url:v}
+}
+function linkHost(u){try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return ''}}
+var LK_ICONS={
+  link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  doc:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>',
+  table:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>',
+  video:'<rect x="3" y="6" width="12" height="12" rx="2"/><path d="M15 10l6-3v10l-6-3"/>',
+  mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>',
+  chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+  cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  book:'<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>'
+};
+var LK_ICN={link:'Lien',doc:'Document',table:'Tableau',video:'Visio',mail:'Courrier',folder:'Dossier',globe:'Site web',chat:'Discussion',cal:'Calendrier',book:'Livre'};
+function lkIcon(k,sz){return '<svg viewBox="0 0 24 24" width="'+(sz||22)+'" height="'+(sz||22)+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(LK_ICONS[k]||LK_ICONS.link)+'</svg>'}
+var LK_SEED=[{name:'Docs',url:'https://docs.numerique.gouv.fr/',icon:'doc',cat:'Outils numérique.gouv'},{name:'Grist',url:'https://grist.numerique.gouv.fr/',icon:'table',cat:'Outils numérique.gouv'},{name:'Visio',url:'https://visio.numerique.gouv.fr/',icon:'video',cat:'Outils numérique.gouv'}];
+function lkSame(a,b){return String(a||'').replace(/\/+$/,'').toLowerCase()===String(b||'').replace(/\/+$/,'').toLowerCase()}
+/* raccourcis préremplis : une seule fois, seulement s'ils n'existent pas ; en cas de synchro, après la synchro pour éviter les doublons entre appareils */
+function linksSeed(){
+  if(ls.get('linksSeed',0))return;
+  if(sbOn()&&S.sync!=='ok')return;
+  ls.set('linksSeed',1);
+  LK_SEED.forEach(function(d){
+    if(links().some(function(l){return lkSame(l.url,d.url)}))return;
+    store.addStyle({link:true,name:d.name,url:d.url,icon:d.icon,cat:d.cat,fav:false,created:Date.now()});
+  });
+}
+var LK={edit:null,cat:'',confirmDel:null};
+function lkTile(l){
+  var c=linkCheck(l.url),fav=!!l.fav;
+  return '<div class="card lk-t" data-id="'+esc(l.id)+'">'+
+    (c.ok?'<a class="lk-a" href="'+esc(c.url)+'" target="_blank" rel="noopener noreferrer">':'<div class="lk-a lk-bad" title="Adresse non valide : modifie ce lien">')+
+    '<span class="lk-ic">'+lkIcon(l.icon)+'</span><span class="lk-n">'+esc(l.name||linkHost(l.url)||'Lien')+'<span class="lk-h">'+esc(c.ok?linkHost(c.url):'adresse non valide')+'</span></span>'+(c.ok?'</a>':'</div>')+
+    '<div class="lk-act"><button type="button" class="mini" data-la="fav" aria-pressed="'+fav+'" aria-label="'+(fav?'Retirer des favoris':'Mettre en favori')+'" title="Favori">'+IC.star(fav)+'</button><button type="button" class="mini" data-la="edit">Modifier</button><button type="button" class="mini danger" data-la="del">'+(LK.confirmDel===l.id?'Confirmer':'Supprimer')+'</button></div></div>';
+}
+function renderLinks(){
+  if(!$('#lk-list'))return;
+  var all=links().sort(function(a,b){return (a.created||0)-(b.created||0)}),cats={};
+  all.forEach(function(l){var k=l.cat||'';cats[k]=1});
+  var names=Object.keys(cats).filter(Boolean).sort(function(a,b){return a.localeCompare(b,'fr')});
+  if(LK.cat&&!cats[LK.cat])LK.cat='';
+  $('#lk-cats').innerHTML=names.map(function(n){return '<option value="'+esc(n)+'">'}).join('');
+  var cf=$('#lk-cf');cf.hidden=names.length<2&&!(names.length&&cats['']);
+  cf.innerHTML='<button type="button" class="chip" data-lc="" aria-pressed="'+(!LK.cat)+'">Tous</button>'+names.map(function(n){return '<button type="button" class="chip" data-lc="'+esc(n)+'" aria-pressed="'+(LK.cat===n)+'">'+esc(n)+'</button>'}).join('')+(cats['']?'<button type="button" class="chip" data-lc="__none" aria-pressed="'+(LK.cat==='__none')+'">Sans catégorie</button>':'');
+  if(LK.cat==='__none'&&!cats[''])LK.cat='';
+  var show=all.filter(function(l){return !LK.cat||(LK.cat==='__none'?!l.cat:l.cat===LK.cat)});
+  if(!all.length){$('#lk-list').innerHTML='<div class="card empty"><strong>Aucun lien</strong>Ajoute tes sites favoris avec « + Ajouter un lien ».</div>';return}
+  var groups={},order=[];show.forEach(function(l){var k=l.cat||'';if(!groups[k]){groups[k]=[];order.push(k)}groups[k].push(l)});
+  order.sort(function(a,b){return !a?1:!b?-1:a.localeCompare(b,'fr')});
+  $('#lk-list').innerHTML=order.map(function(k){return (order.length>1||k?'<h3 class="lk-cat">'+esc(k||'Sans catégorie')+'</h3>':'')+'<div class="lk-grid">'+groups[k].map(lkTile).join('')+'</div>'}).join('');
+}
+function lkForm(l){
+  LK.edit=l?l.id:null;var f=$('#lk-form');f.hidden=false;
+  $('#lk-icon').innerHTML=Object.keys(LK_ICN).map(function(k){return '<option value="'+k+'">'+LK_ICN[k]+'</option>'}).join('');
+  $('#lk-name').value=l?(l.name||''):'';$('#lk-url').value=l?(l.url||''):'';$('#lk-cat').value=l?(l.cat||''):'';$('#lk-icon').value=l&&LK_ICONS[l.icon]?l.icon:'link';$('#lk-fav').checked=!!(l&&l.fav);
+  $('#lk-err').hidden=true;$('#lk-save').textContent=l?'Mettre à jour':'Enregistrer';
+  try{f.scrollIntoView({behavior:'smooth',block:'start'});$('#lk-name').focus({preventScroll:true})}catch(e){}
+}
+$('#lk-add').addEventListener('click',function(){lkForm(null)});
+$('#lk-cancel').addEventListener('click',function(){LK.edit=null;$('#lk-form').hidden=true});
+$('#lk-form').addEventListener('submit',function(e){
+  e.preventDefault();
+  var c=linkCheck($('#lk-url').value),er=$('#lk-err');
+  if(!c.ok){er.textContent=c.err;er.hidden=false;$('#lk-url').focus();return}
+  var d={link:true,name:$('#lk-name').value.trim().slice(0,60)||linkHost(c.url),url:c.url,cat:$('#lk-cat').value.trim().slice(0,40),icon:$('#lk-icon').value,fav:$('#lk-fav').checked};
+  if(LK.edit){guard(store.patch(LK.edit,d));toast('Lien modifié')}
+  else{d.created=Date.now();store.addStyle(d);toast('Lien ajouté')}
+  LK.edit=null;$('#lk-form').hidden=true;renderLinks();
+});
+$('#lk-cf').addEventListener('click',function(e){var b=e.target.closest('[data-lc]');if(!b)return;LK.cat=b.dataset.lc;renderLinks()});
+$('#lk-list').addEventListener('click',function(e){
+  var b=e.target.closest('[data-la]');if(!b)return;var t=b.closest('[data-id]'),l=t&&links().find(function(x){return x.id===t.dataset.id});if(!l)return;
+  var k=b.dataset.la;
+  if(k==='fav'){guard(store.patch(l.id,{fav:!l.fav}));return}
+  if(k==='edit'){lkForm(l);return}
+  if(k==='del'){if(LK.confirmDel!==l.id){LK.confirmDel=l.id;renderLinks();return}LK.confirmDel=null;guard(store.del(l.id));toast('Lien supprimé')}
+});
 /* ---------- sauvegarde ---------- */
 var bkPending=null,bkRepArm=false,bkSnooze=false;
 if(!ls.get('bkfirst',0))ls.set('bkfirst',Date.now());
@@ -3179,7 +3307,7 @@ $('#bk-file').addEventListener('change',function(){
   r.onload=function(){
     var d=bkRead(String(r.result));
     if(!d){toast('Ce fichier n’est pas une sauvegarde Prise rapide.',3600);return}
-    var nt=d.styles.filter(function(x){return x.trip}).length,nm=d.styles.filter(function(x){return x.tpl}).length,ns=d.styles.filter(function(x){return !x.trip&&!x.route&&!x.tpl&&!x.memo&&!x.cal&&!x.meet&&!x.plist}).length,nme=d.styles.filter(function(x){return x.memo}).length,nmt=d.styles.filter(function(x){return x.meet}).length;
+    var nt=d.styles.filter(function(x){return x.trip}).length,nm=d.styles.filter(function(x){return x.tpl}).length,ns=d.styles.filter(function(x){return !x.trip&&!x.route&&!x.tpl&&!x.memo&&!x.cal&&!x.meet&&!x.plist&&!x.link}).length,nme=d.styles.filter(function(x){return x.memo}).length,nmt=d.styles.filter(function(x){return x.meet}).length;
     bkPending=d;bkRepArm=false;$('#bk-replace').textContent='Remplacer l’existant';
     $('#bk-imp-t').textContent='Fichier du '+(d.date?bkDate(d.date):'?')+' : '+d.tasks.length+' tâche(s), '+ns+' style(s), '+nm+' modèle(s), '+nt+' trajet(s), '+nme+' mémo(s), '+nmt+' réunion(s).';
     $('#bk-imp').hidden=false;
@@ -3200,6 +3328,7 @@ function setView(v,push){
   S.tab=v;$('#panels').dataset.view=v;
   VIEWS.forEach(function(k){var t=$('#tab-'+k);if(t)t.setAttribute('aria-current',k===v?'page':'false')});
   if(v==='courrier'||v==='mails'||v==='mm'){try{renderCourrier()}catch(e){}}
+  if(v==='liens'){try{linksSeed();renderLinks()}catch(e){}}
   if(push){try{location.hash=v}catch(e){}}
 }
 VIEWS.forEach(function(k){var t=$('#tab-'+k);if(t)t.addEventListener('click',function(){setView(k,true)})});
@@ -4254,7 +4383,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v95';
+var APP_VER='v96';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
