@@ -533,6 +533,7 @@ body{padding-block:max(16px,env(safe-area-inset-top,0px)) 28px;padding-left:calc
 .pl-note>span,.pl-note>summary>span{color:var(--fg);overflow-wrap:anywhere}
 .pl-nt{margin-top:6px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--fg)}
 details.pl-note[open]>summary>span{display:none}
+#pl-sheet:not([hidden]){position:fixed;left:12px;right:12px;top:14vh;max-width:560px;margin:0 auto!important;z-index:60;background:var(--surface-2,#1e2230);border:1px solid var(--line);box-shadow:0 0 0 100vmax rgba(0,0,0,.45),0 18px 50px rgba(0,0,0,.5)}
 .pl-c[draggable=true]{cursor:grab}.pl-c.dragging{opacity:.4}.pl-col.pl-over{outline:2px dashed var(--accent);outline-offset:-3px}
 .pl-chk{margin:2px 0 8px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13.5px}
 .pl-chk>summary{cursor:pointer;display:flex;align-items:center;gap:6px;min-height:32px;list-style:none;color:var(--muted);font-weight:600}.pl-chk>summary::-webkit-details-marker{display:none}
@@ -1736,7 +1737,7 @@ function saveIcs(name,list){
   });
 }
 function closeIcs(){var s=$('#ics-bg');if(s){if(s.dataset.url)URL.revokeObjectURL(s.dataset.url);s.remove()}}
-document.addEventListener('keydown',function(e){if(e.key==='Escape')closeIcs()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeIcs();var sh=document.getElementById('pl-sheet');if(sh&&!sh.hidden){S.pSheet=null;sh.hidden=true}}});
 
 /* ---------- relecture : styles ---------- */
 function nocal(x){return !x.cal}
@@ -3721,7 +3722,7 @@ function plSheetOpen(id,mode){
   $('#pl-date').value=(t.st===mode&&t.resume)||ymd(addDays(3));
   $('#pl-dl').innerHTML=S.tasks.filter(function(x){return !x.done&&x.id!==id}).map(function(x){return '<option value="'+esc(x.text)+'"></option>'}).join('');
   $('#pl-err').hidden=true;$('#pl-sheet').hidden=false;
-  try{$('#pl-sheet').scrollIntoView({block:'nearest'})}catch(e){}
+  setTimeout(function(){try{$('#pl-by').focus()}catch(e){}},50);
 }
 S.pOpenChk={};S.pMore={};
 function plChkHtml(t){
@@ -3816,7 +3817,7 @@ $('#p-pilotage').addEventListener('click',function(e){
 $('#pl-sheet').addEventListener('submit',function(e){
   e.preventDefault();var sh=S.pSheet;if(!sh)return;
   var by=$('#pl-by').value.trim(),dt=$('#pl-date').value,er=$('#pl-err');
-  if(!by){er.textContent=sh.mode==='susp'?'Indiquez ce qui a pris le dessus.':'Indiquez de qui ou de quoi vous attendez une réponse.';er.hidden=false;$('#pl-by').focus();return}
+  if(!by&&sh.mode==='susp'){er.textContent='Indiquez ce qui a pris le dessus.';er.hidden=false;$('#pl-by').focus();return}
   if(!dt){er.textContent='Indiquez une date.';er.hidden=false;$('#pl-date').focus();return}
   var t=S.tasks.find(function(x){return x.id===sh.id});
   S.pSheet=null;$('#pl-sheet').hidden=true;
@@ -3992,7 +3993,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v81';
+var APP_VER='v82';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
