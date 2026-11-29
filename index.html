@@ -590,6 +590,36 @@ details.pl-note[open]>summary>span{display:none}
 .pl-filt.on>summary{color:var(--accent);border-color:var(--accent)}
 .pl-filt .chips{margin:8px 0 0}
 .pl-c .actions{gap:6px}.pl-c .actions .mini{padding:0 9px;font-size:13.5px}
+/* ---- v109 : Pilotage tableau compact ---- */
+.pl-h strong{overflow-wrap:break-word;word-break:normal;hyphens:manual;min-width:0}
+.pl-bd{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:5px 0 0;min-width:0}
+.pl-bd .impt{margin:0}
+.pl-bd em{font-style:normal;font-size:12px;color:var(--muted);white-space:nowrap}.pl-bd em.late{color:var(--danger)}
+.pl-pj{font-size:11.5px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:1px 8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-board .pl-col{min-width:0}
+.pl-col .pl-h strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3}
+.pl-col .pl-c.pl-act .pl-h strong{-webkit-line-clamp:unset;display:block}
+.pl-col .pl-c{cursor:pointer;padding:8px 10px}.pl-col .pl-c[draggable=true]{cursor:grab}.pl-col .pl-h{display:block}
+.pl-col .pl-m{margin:3px 0 4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word}
+.pl-col .pl-c.pl-act .pl-m{-webkit-line-clamp:unset;display:block}
+.pl-col .pl-note{display:flex;align-items:baseline;gap:6px;margin:2px 0 4px;padding:4px 8px;font-size:12.5px;white-space:nowrap;overflow:hidden}
+.pl-col .pl-note>b{margin-right:0;flex:none}.pl-col .pl-note>summary>b{margin-right:6px}
+.pl-col .pl-note>span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pl-col details.pl-note{display:block}.pl-col details.pl-note>summary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.pl-col details.pl-note>summary>span{overflow:hidden;text-overflow:ellipsis}
+.pl-col details.pl-note[open]{white-space:normal}.pl-col details.pl-note[open]>summary{white-space:normal;overflow:visible}
+.pl-col .pl-aw{display:grid;grid-template-rows:0fr;transition:grid-template-rows .18s ease}
+.pl-col .pl-aw>.actions{min-height:0;overflow:hidden}
+.pl-col .pl-c.pl-act .pl-aw,.pl-col .pl-c:focus-within .pl-aw{grid-template-rows:1fr;margin-top:6px}
+@media (hover:hover){.pl-col .pl-c:hover .pl-aw{grid-template-rows:1fr;margin-top:6px;transition-delay:.12s}}
+.pl-col .pl-c .actions .mini{min-height:40px}
+@media (hover:hover) and (pointer:fine){.pl-col .pl-c .actions .mini{min-height:34px}}
+.pl-board .pl-col.pl-fold{flex:0 0 34px;min-width:34px;padding:10px 4px;min-height:150px;cursor:pointer;align-items:center;gap:0;scroll-snap-align:start}
+.pl-col.pl-fold:hover,.pl-col.pl-fold:focus-visible{border-color:var(--accent)}
+.pl-col.pl-fold .pl-ch{writing-mode:vertical-rl;margin:0;gap:8px;white-space:nowrap;font-size:12.5px}
+.pl-col.pl-fold .pl-ce,.pl-col.pl-fold .pl-c{display:none}
+@media (min-width:900px){.pl-board .pl-col:not(.pl-fold){flex:1 1 0;min-width:200px}}
+.pl-col.pl-empty:not(.pl-fold) .pl-ch{cursor:pointer}
 </style>
 </head>
 <body>
@@ -4474,7 +4504,7 @@ function plSheetOpen(id,mode){
   $('#pl-err').hidden=true;$('#pl-sheet').hidden=false;
   setTimeout(function(){try{$('#pl-by').focus()}catch(e){}},50);
 }
-S.pOpenChk={};S.pMore={};
+S.pOpenChk={};S.pMore={};S.pAct={};S.pFold={};
 function plChkHtml(t){
   var a=t.subs||[],n=a.length,d=a.filter(function(x){return x.done}).length,open=S.pOpenChk[t.id],id=esc(t.id);
   if(!n&&!open)return '';
@@ -4483,7 +4513,7 @@ function plChkHtml(t){
 }
 function plNoteHtml(n){
   n=String(n||'').trim();if(!n)return '';
-  if(n.length<=90&&n.indexOf('\n')<0)return '<div class="pl-note"><b>Note</b><span>'+esc(n)+'</span></div>';
+  if(n.length<=90&&n.indexOf('\n')<0)return '<div class="pl-note" title="'+esc(n)+'"><b>Note</b><span>'+esc(n)+'</span></div>';
   return '<details class="pl-note"><summary><b>Note</b><span>'+esc(n.split('\n')[0].slice(0,80))+'…</span></summary><div class="pl-nt">'+esc(n)+'</div></details>';
 }
 function plCard(t){
@@ -4492,12 +4522,12 @@ function plCard(t){
   var meta=[];
   if(t.req)meta.push(esc(t.req));
   if(t.owner)meta.push('Porteur : '+esc(t.owner));
-  if(t.proj)meta.push('Projet : '+esc(t.proj));
   if(t.repeat&&repLabel(t.repeat))meta.push('↻ '+esc(repLabel(t.repeat)));
   if(t.st==='susp'&&t.by)meta.push('Suspendue par : '+esc(t.by));
   if(t.st==='wait'&&t.by)meta.push('En attente de : '+esc(t.by));
   var id=esc(t.id),btn=function(a,l){return '<button type="button" class="mini" data-pa="'+a+'" data-id="'+id+'">'+l+'</button>'};
   var ci=impOf(t),tag=impTag(t),more=!!S.pMore[t.id];
+  var chips=tag+(t.proj?'<span class="pl-pj" title="Projet : '+esc(t.proj)+'">Projet : '+esc(t.proj)+'</span>':'')+(right?'<em class="'+(late?'late':'')+'">'+esc(right)+'</em>':'');
   var b=btn('done','Terminer')+(t.st?btn('back','Reprendre'):btn('susp','Suspendre')+btn('wait','En attente'))+(t.mail?btn('openmail','✉ Ouvrir le mail'):'')+lienBtn(t.lien);
   if(!t.st)b+=btn('focus','Focus');
   if(!t.st&&plSteps().length>1)b+=btn('step','Étape : '+esc(stepOf(t)));
@@ -4506,8 +4536,8 @@ function plCard(t){
     if(!(t.subs&&t.subs.length))b+=btn('chk','Liste de contrôle');
     b+=btn('note',t.notes?'Modifier la note':'Ajouter une note')+btn('edit','Modifier')+btn('imp','Importance : '+esc(ci?IMP_LBL[ci]:'Normale'));
   }
-  return '<div class="pl-c'+(late?' late':'')+(t.st==='susp'?' susp':'')+(soon?' soon':'')+(ci==='urgent'?' imp-urgent':'')+'" data-card="'+esc(t.id)+'"><div class="pl-h"><strong>'+esc(t.text)+'</strong>'+(right?'<em class="'+(late?'late':'')+'">'+esc(right)+'</em>':'')+'</div>'+
-    '<div class="pl-m">'+tag+(meta.length?meta.join(' · '):'Aucun demandeur renseigné')+'</div>'+plNoteHtml(t.notes)+plChkHtml(t)+'<div class="actions" style="margin:0">'+b+'</div></div>';
+  return '<div class="pl-c'+(late?' late':'')+(t.st==='susp'?' susp':'')+(soon?' soon':'')+(ci==='urgent'?' imp-urgent':'')+((S.pAct[t.id]||more)?' pl-act':'')+'" data-card="'+esc(t.id)+'"><div class="pl-h"><strong title="'+esc(t.text)+'">'+esc(t.text)+'</strong></div>'+
+    (chips?'<div class="pl-bd">'+chips+'</div>':'')+'<div class="pl-m">'+(meta.length?meta.join(' · '):'Aucun demandeur renseigné')+'</div>'+plNoteHtml(t.notes)+plChkHtml(t)+'<div class="pl-aw"><div class="actions" style="margin:0">'+b+'</div></div></div>';
 }
 S.pView=ls.get('plview','list')==='board'?'board':'list';
 function renderPilot(){
@@ -4536,8 +4566,11 @@ function renderPilot(){
   $('#panels').dataset.plv=S.pView;
   document.querySelectorAll('#pl-seg [data-pv]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.pv===S.pView))});
   if(S.pView==='board'){
-    var col=function(title,items,key){return '<section class="pl-col" data-col="'+esc(key)+'" aria-label="'+title+'"><h3 class="pl-ch">'+title+'<em>'+items.length+'</em></h3>'+(items.length?items.map(plCard).join(''):'<p class="pl-ce">Aucune action</p>')+'</section>'};
+    var anyFull=STEPS.some(function(n){return byStep(n).length})||wF.length>0||sF.length>0;
+    var col=function(title,items,key){var emp=!items.length&&anyFull,fold=emp&&!S.pFold[key];return '<section class="pl-col'+(emp?' pl-empty':'')+(fold?' pl-fold':'')+'" data-col="'+esc(key)+'" aria-label="'+title+(fold?' : vide, toucher pour déplier':'')+'"'+(fold?' tabindex="0" role="button" aria-expanded="false" title="'+title+' : vide (toucher pour déplier)"':'')+'><h3 class="pl-ch">'+title+'<em>'+items.length+'</em></h3>'+(items.length?items.map(plCard).join(''):'<p class="pl-ce">Aucune action</p>')+'</section>'};
+    var sx0=document.querySelector('#pl-list .pl-board');sx0=sx0?sx0.scrollLeft:0;
     $('#pl-list').innerHTML=open.length?'<div class="pl-board">'+STEPS.map(function(n){return col(n,byStep(n),'step:'+n)}).join('')+col('En attente',wF,'wait')+col('Suspendues',sF,'susp')+'</div>':empty;
+    var sx1=document.querySelector('#pl-list .pl-board');if(sx1&&sx0)sx1.scrollLeft=sx0;
     if(window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches)document.querySelectorAll('#pl-list .pl-c[data-card]').forEach(function(c){c.setAttribute('draggable','true')});
     return;
   }
@@ -4552,6 +4585,10 @@ $('#p-pilotage').addEventListener('click',function(e){
   var ci=e.target.closest('[data-pi]');if(ci){S.pImp=ci.dataset.pi;renderPilot();return}
   if(e.target.closest('#pn-cancel')){S.pNote=null;$('#pl-nsheet').hidden=true;return}
   if(e.target.closest('#pl-cancel')){S.pSheet=null;$('#pl-sheet').hidden=true;return}
+  var fc=e.target.closest('.pl-col.pl-empty');
+  if(fc&&(fc.classList.contains('pl-fold')||e.target.closest('.pl-ch'))&&!fc.classList.contains('pl-tmp')){S.pFold[fc.dataset.col]=!S.pFold[fc.dataset.col];renderPilot();return}
+  var cc=e.target.closest('.pl-col .pl-c[data-card]');
+  if(cc&&!e.target.closest('button,a,input,select,textarea,summary,details,form,label')&&!window.getSelection().toString()){var ci2=cc.dataset.card;S.pAct[ci2]=!S.pAct[ci2];cc.classList.toggle('pl-act',!!(S.pAct[ci2]||S.pMore[ci2]));return}
   var b=e.target.closest('[data-pa]');if(!b)return;
   var id=b.dataset.id,a=b.dataset.pa,t=S.tasks.find(function(x){return x.id===id});if(!t)return;
   if(a==='susp'||a==='wait')plSheetOpen(id,a);
@@ -4737,11 +4774,13 @@ $('#pl-list').addEventListener('submit',function(e){
 (function(){
   var L=$('#pl-list'),drag=null;
   L.addEventListener('dragstart',function(e){var c=e.target.closest&&e.target.closest('[data-card]');if(!c)return;drag=c.dataset.card;e.dataTransfer.setData('text/plain',drag);e.dataTransfer.effectAllowed='move';c.classList.add('dragging')});
-  L.addEventListener('dragend',function(){drag=null;L.querySelectorAll('.dragging,.pl-over').forEach(function(x){x.classList.remove('dragging','pl-over')})});
-  L.addEventListener('dragover',function(e){var c=e.target.closest('[data-col]');if(!c||!drag)return;e.preventDefault();L.querySelectorAll('.pl-over').forEach(function(x){if(x!==c)x.classList.remove('pl-over')});c.classList.add('pl-over')});
+  L.addEventListener('dragend',function(){drag=null;plUntmp();L.querySelectorAll('.dragging,.pl-over').forEach(function(x){x.classList.remove('dragging','pl-over')})});
+  function plUntmp(){L.querySelectorAll('.pl-tmp').forEach(function(x){x.classList.remove('pl-tmp');x.classList.add('pl-fold')})}
+  L.addEventListener('keydown',function(e){var f=e.target.classList&&e.target.classList.contains('pl-fold')?e.target:null;if(f&&(e.key==='Enter'||e.key===' ')){e.preventDefault();S.pFold[f.dataset.col]=!S.pFold[f.dataset.col];renderPilot()}});
+  L.addEventListener('dragover',function(e){var c=e.target.closest('[data-col]');if(!c||!drag)return;e.preventDefault();if(c.classList.contains('pl-fold')){c.classList.remove('pl-fold');c.classList.add('pl-tmp')}L.querySelectorAll('.pl-over').forEach(function(x){if(x!==c)x.classList.remove('pl-over')});c.classList.add('pl-over')});
   L.addEventListener('drop',function(e){
     var c=e.target.closest('[data-col]');if(!c||!drag)return;e.preventDefault();
-    var id=drag,key=c.dataset.col,t=S.tasks.find(function(x){return x.id===id});drag=null;
+    var id=drag,key=c.dataset.col,t=S.tasks.find(function(x){return x.id===id});drag=null;plUntmp();
     L.querySelectorAll('.dragging,.pl-over').forEach(function(x){x.classList.remove('dragging','pl-over')});
     if(!t)return;
     if(key==='wait'||key==='susp'){if(t.st!==key)plSheetOpen(id,key);return}
@@ -4752,7 +4791,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v108';
+var APP_VER='v109';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
