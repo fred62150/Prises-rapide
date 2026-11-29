@@ -4135,7 +4135,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v91';
+var APP_VER='v92';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
@@ -5062,6 +5062,7 @@ function fcTick(){
 })();
 /* ==== I : vues « Calendrier » et « Tableau » des tâches (inspiration ClickUp) ; la liste reste la vue par défaut ==== */
 S.vmode=ls.get('tview','')==='cal'?'cal':ls.get('tview','')==='board'?'board':'';
+renderViewbar();
 var KC={mode:ls.get('calmode','month')==='week'?'week':'month',ref:new Date(),sel:ymd(new Date())},KB={edit:false,sx:0,drag:null};
 function kDrag(){try{return !!(window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches)}catch(e){return false}}
 function kcWeekStart(d){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x}
