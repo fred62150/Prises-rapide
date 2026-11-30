@@ -180,6 +180,18 @@ h1{font:600 22px/1.1 var(--font-display);letter-spacing:-.02em;margin:0}
 .prop .pw .fld{font-size:11.5px}
 .prop .pw .fld input,.prop .pw .fld select{font-size:15px;min-height:40px;padding:6px 8px}
 @media (max-width:430px){.prop .pw{grid-template-columns:1fr 1fr}.prop .pw .fld:last-child{grid-column:1/-1}}
+.task>.pj{grid-column:2/-1;padding:0 6px 8px 0}
+.memo>.pj{grid-column:1/-1}
+.pj{display:flex;flex-direction:column;gap:6px;margin:6px 0 2px;min-width:0;width:100%}
+.pj-c{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:4px 8px;border-radius:12px;border:1px solid var(--glass-edge,var(--line));background:var(--surface-2);font-size:13px;min-width:0;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.pj-n{flex:1 1 150px;min-width:0;overflow-wrap:anywhere}
+.pj-w{flex-basis:100%;font-size:12.5px;color:var(--muted)}
+.pj-na{font-size:12.5px}
+.mini.pjb{min-height:40px}
+.tg.pjn{min-height:30px;padding:2px 10px;cursor:pointer}
+.pj-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.pj-l .pj-w,.pj-l .pj-n{flex:0 0 auto}
+.pj-l li{display:flex;flex-direction:column;padding:4px 8px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2)}
 .metarow{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
 .tg{display:inline-flex;align-items:center;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);color:var(--muted)}
 .tg.pro{background:var(--accent-soft);color:var(--accent);border-color:transparent}
@@ -919,6 +931,7 @@ details.pl-note[open]>summary>span{display:none}
         <div class="when" id="pf-more" hidden><label class="fld"><span id="pf-bl">Suspendue par</span><input id="pf-by" list="pl-dl" maxlength="120"></label><label class="fld"><span id="pf-dl">Reprise prévue</span><input type="date" id="pf-res"></label></div>
         <label class="fld" style="margin-top:10px">Notes<textarea class="edit" id="pf-notes" rows="2" maxlength="2000" placeholder="Détails, lien, contact…"></textarea></label>
         <label class="fld">Lien (facultatif, http:// ou https://)<input id="pf-lien" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="500" placeholder="https://…"></label>
+        <div id="pf-pj" style="margin-top:6px"></div>
         <p class="note err" id="pf-err" hidden style="margin:8px 0 0"></p>
         <div class="actions" style="margin-top:10px"><button type="submit" class="mini primary">Enregistrer</button><button type="button" class="mini" id="pf-cancel">Annuler</button><button type="button" class="mini" id="pf-back" hidden>Renvoyer aux tâches</button></div>
       </form>
@@ -979,6 +992,7 @@ details.pl-note[open]>summary>span{display:none}
           </div>
           <label class="fld">Modèle de compte rendu<select id="mt-tpl"><option value="">Standard</option><option value="comite">Comité</option><option value="projet">Point projet</option><option value="direction">Réunion avec la direction (courte)</option></select></label>
           <label class="fld">Lien (facultatif, http:// ou https://)<input id="mt-lien" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="500" placeholder="https://… (Visio, Docs…)"></label><div id="mt-lien-o" class="chips" style="margin:0" hidden></div>
+          <div id="mt-pj"></div>
           <label class="fld">Participants (facultatif)<input id="mt-people" maxlength="300" placeholder="Noms séparés par des virgules"></label>
           <div id="mt-prev" class="mtp" hidden></div>
           <label class="fld">Tes notes de réunion<textarea id="mt-notes" rows="8" maxlength="20000" placeholder="Tape ou dicte tes notes en vrac : sujets, décisions, qui fait quoi, dates… Elles sont enregistrées au fur et à mesure."></textarea></label>
@@ -1006,6 +1020,13 @@ details.pl-note[open]>summary>span{display:none}
       <div class="card editor" id="theme-card">
         <h2 class="h2">Apparence</h2>
         <div class="seg" id="theme-seg" role="group" aria-label="Thème"><button type="button" data-th="dark" aria-pressed="true">Sombre</button><button type="button" data-th="light" aria-pressed="false">Clair</button><button type="button" data-th="auto" aria-pressed="false">Auto</button></div>
+      </div>
+      <div class="card editor" id="pj-card">
+        <h2 class="h2">Pièces jointes</h2>
+        <p class="note" style="margin:0">Le fichier reste sur ton Mac : seuls son nom et sa taille sont enregistrés dans l’appli (jamais son contenu).</p>
+        <p class="note" style="margin:0">Un clic sur « Ouvrir » le retrouve sans le chercher. Chrome peut te demander l’autorisation de le lire.</p>
+        <p class="note" style="margin:0">Sur l’iPhone ou un autre Mac, la pièce jointe s’affiche mais ne s’ouvre pas : « Rattacher » la relie à ton fichier.</p>
+        <div id="pj-list" style="display:flex;flex-direction:column;gap:8px"></div>
       </div>
       <div class="card editor" id="bk-card">
         <h2 class="h2">Sauvegardes</h2>
@@ -1702,6 +1723,7 @@ function metaHtml(t){
   if(t.mail&&!t.done)h+='<button type="button" class="tg tgb" data-act="openmail" title="Rouvrir le mail dans Zimbra">✉ Ouvrir le mail</button>';
   if(t.repeat&&repLabel(t.repeat))h+='<span class="tg">↻ '+esc(repLabel(t.repeat))+'</span>';
   if(t.lien&&!t.done)h+=lienBtn(t.lien);
+  h+=pjCount(t);
   var n=t.subs?t.subs.length:0;
   if(n)h+='<span class="tg">'+t.subs.filter(function(x){return x.done}).length+'/'+n+'</span>';
   return h?'<div class="metarow">'+h+'</div>':'';
@@ -1739,9 +1761,9 @@ function weekHtml(open){
 function searchHtml(){
   var q=placeN(S.gq);if(!q)return '';
   var has=function(s){return placeN(s).indexOf(q)>=0};
-  var ts=S.tasks.filter(function(t){return has(t.text)||has(t.notes)||(t.subs||[]).some(function(s){return has(s.t)})}).sort(function(a,b){return (a.done?1:0)-(b.done?1:0)||cmp(a,b)});
-  var ms=memos().filter(function(m){return !m.archived&&has(m.text)}).slice(0,15);
-  var rs=meets().filter(function(m){return has(m.title)||has(m.notes)||has(m.report)}).slice(0,15);
+  var ts=S.tasks.filter(function(t){return has(t.text)||has(t.notes)||has(pjNames(t))||(t.subs||[]).some(function(s){return has(s.t)})}).sort(function(a,b){return (a.done?1:0)-(b.done?1:0)||cmp(a,b)});
+  var ms=memos().filter(function(m){return !m.archived&&(has(m.text)||has(pjNames(m)))}).slice(0,15);
+  var rs=meets().filter(function(m){return has(m.title)||has(m.notes)||has(m.report)||has(pjNames(m))}).slice(0,15);
   var hid=calHide(),evs=calAll().filter(function(e){return hid.indexOf(e.c)<0&&(has(e.t)||has(e.l))}).slice(0,15),now=Date.now();
   var h='<div class="groups">';
   if(!ts.length&&!ms.length&&!rs.length&&!evs.length)return h+'<div class="card empty"><strong>Aucun résultat</strong>Essaie un autre mot.</div></div>';
@@ -1779,7 +1801,7 @@ function editBox(t){
     '<label class="fld">Répéter<select id="e-rep">'+repOptions(t.repeat)+'</select></label></div>'+
     ((plProjects().length||t.proj)?'<div class="when"><label class="fld">Projet<select id="e-proj">'+projOptions(t.proj||'')+'</select></label></div>':'')+
     '<div class="when"><label class="fld">Durée estimée<select id="e-est">'+estOptions(t.est)+'</select></label></div>'+
-    '<label class="fld">Notes<textarea class="edit" id="e-notes" maxlength="2000" placeholder="Détails, lien, numéro…">'+esc(t.notes||'')+'</textarea></label>'+lienField('e-lien',t.lien)+
+    '<label class="fld">Notes<textarea class="edit" id="e-notes" maxlength="2000" placeholder="Détails, lien, numéro…">'+esc(t.notes||'')+'</textarea></label>'+lienField('e-lien',t.lien)+pjBox(t,true)+
     '<div class="esubs"><span class="lab" style="margin:0">Sous-tâches</span>'+
     S.editSubs.map(function(s,i){return '<div class="esub"><input class="e-sub" data-si="'+i+'" value="'+esc(s.t)+'" maxlength="120" placeholder="Sous-tâche" aria-label="Sous-tâche '+(i+1)+'"><button type="button" class="mini danger" data-act="delsub" data-si="'+i+'" aria-label="Retirer la sous-tâche">✕</button></div>'}).join('')+
     '<div><button type="button" class="mini" data-act="addsub">+ Sous-tâche</button></div></div>'+
@@ -1797,7 +1819,7 @@ function row(t){
   var h='<li class="task'+(t.done?' done':'')+(ii?' imp-'+ii:'')+'" data-id="'+esc(t.id)+'">'+
     '<button class="check" data-act="toggle" aria-pressed="'+(!!t.done)+'" aria-label="'+(t.done?'Rouvrir':'Terminer')+' : '+esc(t.text)+'"><span>'+(t.done?IC.check:'')+'</span></button>'+
     '<div class="tmain"><div class="trow"><span class="ttext">'+esc(t.text)+'</span>'+(t.done?'':impTag(t))+'</div>'+metaHtml(t)+'</div>'+
-    '<button class="more" data-act="more" aria-expanded="'+isOpen+'" aria-label="Options">'+IC.more+'</button>'+subsHtml(t);
+    '<button class="more" data-act="more" aria-expanded="'+isOpen+'" aria-label="Options">'+IC.more+'</button>'+subsHtml(t)+(isOpen?pjBox(t,false):'');
   if(isOpen){
     h+='<div class="actions">';
     if(!t.done){
@@ -1810,6 +1832,7 @@ function row(t){
       h+='<button class="mini" data-act="edit">Modifier</button>';
       h+='<button class="mini" data-act="topil">Envoyer vers Pilotage</button>';
       h+='<button class="mini" data-act="snooze" data-s="day">Reporter d’un jour</button>';
+      h+=pjAddBtn(t.id);
       if(dl&&t.due)h+='<button class="mini" data-act="ics">Ajouter au Calendrier</button>';
     }
     h+='<button class="mini danger" data-act="del">Supprimer</button></div>';
@@ -4527,17 +4550,17 @@ function plCard(t){
   if(t.st==='wait'&&t.by)meta.push('En attente de : '+esc(t.by));
   var id=esc(t.id),btn=function(a,l){return '<button type="button" class="mini" data-pa="'+a+'" data-id="'+id+'">'+l+'</button>'};
   var ci=impOf(t),tag=impTag(t),more=!!S.pMore[t.id];
-  var chips=tag+(t.proj?'<span class="pl-pj" title="Projet : '+esc(t.proj)+'">Projet : '+esc(t.proj)+'</span>':'')+(right?'<em class="'+(late?'late':'')+'">'+esc(right)+'</em>':'');
+  var chips=tag+(t.proj?'<span class="pl-pj" title="Projet : '+esc(t.proj)+'">Projet : '+esc(t.proj)+'</span>':'')+(right?'<em class="'+(late?'late':'')+'">'+esc(right)+'</em>':'')+pjCount(t);
   var b=btn('done','Terminer')+(t.st?btn('back','Reprendre'):btn('susp','Suspendre')+btn('wait','En attente'))+(t.mail?btn('openmail','✉ Ouvrir le mail'):'')+lienBtn(t.lien);
   if(!t.st)b+=btn('focus','Focus');
   if(!t.st&&plSteps().length>1)b+=btn('step','Étape : '+esc(stepOf(t)));
   b+='<button type="button" class="mini" data-pa="more" data-id="'+id+'" aria-expanded="'+more+'">'+(more?'Moins':'Plus')+'</button>';
   if(more){
     if(!(t.subs&&t.subs.length))b+=btn('chk','Liste de contrôle');
-    b+=btn('note',t.notes?'Modifier la note':'Ajouter une note')+btn('edit','Modifier')+btn('imp','Importance : '+esc(ci?IMP_LBL[ci]:'Normale'));
+    b+=btn('note',t.notes?'Modifier la note':'Ajouter une note')+btn('edit','Modifier')+btn('imp','Importance : '+esc(ci?IMP_LBL[ci]:'Normale'))+pjAddBtn(t.id);
   }
   return '<div class="pl-c'+(late?' late':'')+(t.st==='susp'?' susp':'')+(soon?' soon':'')+(ci==='urgent'?' imp-urgent':'')+((S.pAct[t.id]||more)?' pl-act':'')+'" data-card="'+esc(t.id)+'"><div class="pl-h"><strong title="'+esc(t.text)+'">'+esc(t.text)+'</strong></div>'+
-    (chips?'<div class="pl-bd">'+chips+'</div>':'')+'<div class="pl-m">'+(meta.length?meta.join(' · '):'Aucun demandeur renseigné')+'</div>'+plNoteHtml(t.notes)+plChkHtml(t)+'<div class="pl-aw"><div class="actions" style="margin:0">'+b+'</div></div></div>';
+    (chips?'<div class="pl-bd">'+chips+'</div>':'')+'<div class="pl-m">'+(meta.length?meta.join(' · '):'Aucun demandeur renseigné')+'</div>'+plNoteHtml(t.notes)+plChkHtml(t)+(more?pjBox(t,false):'')+'<div class="pl-aw"><div class="actions" style="margin:0">'+b+'</div></div></div>';
 }
 S.pView=ls.get('plview','list')==='board'?'board':'list';
 function renderPilot(){
@@ -4648,6 +4671,7 @@ function plFormOpen(id){
   $('#pf-by').value=t&&t.by||'';
   $('#pf-res').value=t&&t.resume||'';
   $('#pf-notes').value=t&&t.notes||'';$('#pf-lien').value=t&&t.lien||'';
+  pjFormFill('pf-pj',t,'Enregistre l’action, puis joins un fichier avec « Plus » > « Joindre un fichier du Mac ».');
   $('#pl-dl').innerHTML=S.tasks.filter(function(x){return !x.done&&x.id!==id}).map(function(x){return '<option value="'+esc(x.text)+'"></option>'}).join('');
   $('#pf-back').hidden=!t;$('#pf-err').hidden=true;$('#pl-form').hidden=false;
   plFormSync();
@@ -4791,7 +4815,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v109';
+var APP_VER='v110';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
@@ -4927,10 +4951,11 @@ function memoRow(m){
   if(M.edit===m.id)return memoEdit(m);
   var open=M.open===m.id,t=m.text||'';
   var h='<li class="memo'+(m.pin?' pin':'')+(open?' open':'')+'" data-id="'+esc(m.id)+'"><div class="memo-b" data-ma="more"><div class="memo-t'+(t.length>320||t.split('\n').length>6?' long':'')+'">'+linkify(t)+'</div>'+
-    '<div class="metarow"><span class="tg">'+esc(M_LBL[m.type||'info']||'Info')+'</span>'+(m.cat?'<span class="tg '+esc(m.cat)+'">'+(m.cat==='pro'?'Pro':'Perso')+'</span>':'')+'<span class="meta">'+esc(memoDate(m.created))+'</span>'+(m.pin?'<span class="meta">Épinglé</span>':'')+lienBtn(m.lien)+'</div></div>'+
+    '<div class="metarow"><span class="tg">'+esc(M_LBL[m.type||'info']||'Info')+'</span>'+(m.cat?'<span class="tg '+esc(m.cat)+'">'+(m.cat==='pro'?'Pro':'Perso')+'</span>':'')+'<span class="meta">'+esc(memoDate(m.created))+'</span>'+(m.pin?'<span class="meta">Épinglé</span>':'')+lienBtn(m.lien)+pjCount(m)+'</div></div>'+
     '<button type="button" class="more" data-ma="more" aria-expanded="'+open+'" aria-label="Options">'+IC.more+'</button>';
+  if(open)h+=pjBox(m,false);
   if(open){
-    h+='<div class="actions">'+
+    h+='<div class="actions">'+pjAddBtn(m.id)+
       projSelect(m,'data-mproj')+(m.archived?'':'<button type="button" class="mini" data-ma="pin">'+(m.pin?'Désépingler':'Épingler')+'</button>'+
         '<button type="button" class="mini" data-ma="task">Transformer en tâche</button><button type="button" class="mini" data-ma="edit">Modifier</button>')+
       '<button type="button" class="mini" data-ma="copy">Copier</button>'+
@@ -5109,7 +5134,7 @@ function mtFill(m){
   $('#mt-people').value=m?m.people||'':'';$('#mt-notes').value=m?m.notes||'':'';
   $('#mt-fmt').value=m?m.fmt||'complet':ls.get('mtfmt','complet');if($('#mt-tpl'))$('#mt-tpl').value=m?m.mtpl||'':ls.get('mttpl','');$('#mt-intent').value=m?m.intent||'':'';
   $('#mt-h').textContent=m?'Réunion : '+(m.title||''):'Compte rendu de réunion';
-  $('#mt-lien').value=m&&m.lien||'';mtLienShow();
+  $('#mt-lien').value=m&&m.lien||'';mtLienShow();try{pjFormRefresh()}catch(e){}
 }
 function mtCalOpts(){
   calRemember();
@@ -5138,14 +5163,15 @@ function renderMtList(){
   if(!l.length){box.innerHTML='';return}
   box.innerHTML='<h3 class="h3" style="margin:0 0 6px 2px">Mes réunions ('+l.length+')</h3><ul class="memos">'+l.map(function(m){
     var open=MT.open===m.id,dd=m.date?new Date(m.date+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'}):'';
-    return '<li class="memo'+(m.id===MT.id?' pin':'')+'" data-id="'+esc(m.id)+'"><div class="memo-b" data-mr="open"><div class="memo-t">'+esc(m.title||'Réunion')+'</div><div class="metarow"><span class="meta">'+esc(dd)+'</span><span class="tg'+(m.report?' pro':'')+'">'+(m.report?'Compte rendu prêt':'Notes seulement')+'</span>'+mtOpenTag(m)+'</div></div>'+
+    return '<li class="memo'+(m.id===MT.id?' pin':'')+'" data-id="'+esc(m.id)+'"><div class="memo-b" data-mr="open"><div class="memo-t">'+esc(m.title||'Réunion')+'</div><div class="metarow"><span class="meta">'+esc(dd)+'</span><span class="tg'+(m.report?' pro':'')+'">'+(m.report?'Compte rendu prêt':'Notes seulement')+'</span>'+pjCount(m)+''+mtOpenTag(m)+'</div></div>'+
       '<button type="button" class="more" data-mr="more" aria-expanded="'+open+'" aria-label="Options">'+IC.more+'</button>'+
-      (open?'<div class="actions"><button type="button" class="mini" data-mr="open">Ouvrir</button>'+lienBtn(m.lien)+projSelect(m,'data-mproj')+'<button type="button" class="mini danger" data-mr="del">'+(MT.confirm===m.id?'Confirmer : supprimer':'Supprimer')+'</button></div>':'')+'</li>';
+      (open?pjBox(m,false)+'<div class="actions"><button type="button" class="mini" data-mr="open">Ouvrir</button>'+lienBtn(m.lien)+pjAddBtn(m.id)+projSelect(m,'data-mproj')+'<button type="button" class="mini danger" data-mr="del">'+(MT.confirm===m.id?'Confirmer : supprimer':'Supprimer')+'</button></div>':'')+'</li>';
   }).join('')+'</ul>';
 }
 function renderMtResult(){
   var box=$('#mt-result'),m=meetCur();
   try{mtLinkRender()}catch(e){}
+  try{pjFormRefresh()}catch(e){}
   $('#mt-go').disabled=MT.busy;
   if(MT.busy){box.hidden=false;box.innerHTML='<div class="sk" style="width:40%"></div><div class="sk" style="width:92%"></div><div class="sk" style="width:85%"></div><div class="sk" style="width:70%"></div><p class="note" style="margin:0">Rédaction du compte rendu en cours…</p>';return}
   if(MT.error){box.hidden=false;box.innerHTML='<p class="err" style="margin:0">'+esc(MT.error)+'</p>';return}
@@ -5567,7 +5593,7 @@ function gsCollect(q){
   var terms=gsTerms(q),G=[];if(!terms.length)return G;
   var tk=[],pl=[];
   S.tasks.forEach(function(t){
-    var hay=[t.text,t.notes,t.req,t.owner,t.by,t.proj,t.mail&&t.mail.j,(t.subs||[]).map(function(s){return s.t}).join(' ')].join(' ');
+    var hay=[t.text,t.notes,pjNames(t),t.req,t.owner,t.by,t.proj,t.mail&&t.mail.j,(t.subs||[]).map(function(s){return s.t}).join(' ')].join(' ');
     if(!gsHit(hay,terms))return;
     var meta=[];if(t.done)meta.push('terminée');else if(t.st)meta.push(t.st==='susp'?'suspendue':'en attente');if(t.due)meta.push(whenLabel(t));if(t.req)meta.push(t.req);
     var it={k:t.pil?'pil':'task',id:t.id,t:t.text,s:meta.join(' · '),d:!!t.done};
@@ -5576,8 +5602,8 @@ function gsCollect(q){
   var srt=function(a,b){return (a.d?1:0)-(b.d?1:0)};
   tk.sort(srt);pl.sort(srt);
   G.push({k:'task',lab:'Tâches',a:tk});G.push({k:'pil',lab:'Actions de Pilotage',a:pl});
-  G.push({k:'memo',lab:'Mémos',a:memos().filter(function(m){return !m.archived&&gsHit(m.text,terms)}).map(function(m){var t=String(m.text||'').replace(/\s+/g,' ').trim();return {k:'memo',id:m.id,t:t.slice(0,110)+(t.length>110?'…':''),s:M_LBL[m.type||'info']||'Info'}})});
-  G.push({k:'meet',lab:'Réunions et comptes rendus',a:meets().filter(function(m){return gsHit([m.title,m.notes,m.report,m.people].join(' '),terms)}).sort(function(a,b){return (b.date||'').localeCompare(a.date||'')}).map(function(m){
+  G.push({k:'memo',lab:'Mémos',a:memos().filter(function(m){return !m.archived&&gsHit(m.text+' '+pjNames(m),terms)}).map(function(m){var t=String(m.text||'').replace(/\s+/g,' ').trim();return {k:'memo',id:m.id,t:t.slice(0,110)+(t.length>110?'…':''),s:M_LBL[m.type||'info']||'Info'}})});
+  G.push({k:'meet',lab:'Réunions et comptes rendus',a:meets().filter(function(m){return gsHit([m.title,m.notes,m.report,m.people,pjNames(m)].join(' '),terms)}).sort(function(a,b){return (b.date||'').localeCompare(a.date||'')}).map(function(m){
     var inRep=!gsHit([m.title].join(' '),terms)&&(gsHit(m.report||'',terms)?'compte rendu : '+gsSnip(m.report,terms):gsHit(m.notes||'',terms)?'notes : '+gsSnip(m.notes,terms):'');
     return {k:'meet',id:m.id,t:m.title||'Réunion',s:(m.date||'')+(inRep?' · '+inRep:(m.report?' · compte rendu rédigé':''))}})});
   G.push({k:'proj',lab:'Projets',a:plProjects().filter(function(n){return gsHit(n,terms)}).map(function(n){return {k:'proj',id:n,t:n,s:'Projet'}})});
@@ -5866,6 +5892,224 @@ function kvDrop(id,target){
   L.addEventListener('dragend',kbUntmp);
   L.addEventListener('drop',function(){setTimeout(kbUntmp,0)});
 })();
+/* ==== v110 : pièces jointes du Mac (File System Access API de Chrome) ====
+   Le fichier reste sur le Mac : seuls nom, taille et type sont enregistrés (champ additif pj sur la tâche, l'action, le mémo ou la réunion).
+   Le « pointeur » vers le fichier (FileSystemFileHandle) reste dans IndexedDB (base pr-files) sur cet appareil : il n'est ni synchronisé ni sauvegardé.
+   Le contenu d'un fichier n'est jamais lu, envoyé ni exécuté : il est seulement ouvert à ta demande. */
+var PJ={api:false,ready:false,has:{},miss:{},conf:null,clean:null,db:null,mem:{},max:20};
+try{PJ.api=typeof window.showOpenFilePicker==='function'&&!!window.indexedDB}catch(e){PJ.api=false}
+var PJ_PREV={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',avif:'image/avif',bmp:'image/bmp',txt:'text/plain;charset=utf-8',csv:'text/plain;charset=utf-8',md:'text/plain;charset=utf-8',log:'text/plain;charset=utf-8',json:'text/plain;charset=utf-8'};
+function pjDb(){
+  return new Promise(function(ok,ko){
+    if(PJ.db)return ok(PJ.db);
+    var rq;try{rq=indexedDB.open('pr-files',1)}catch(e){return ko(e)}
+    rq.onupgradeneeded=function(){if(!rq.result.objectStoreNames.contains('handles'))rq.result.createObjectStore('handles')};
+    rq.onsuccess=function(){PJ.db=rq.result;ok(PJ.db)};
+    rq.onerror=function(){ko(rq.error||new Error('idb'))};
+    rq.onblocked=function(){ko(new Error('idb'))};
+  });
+}
+function pjTx(mode,fn){
+  return pjDb().then(function(db){return new Promise(function(ok,ko){
+    var tx=db.transaction('handles',mode),r=fn(tx.objectStore('handles'));
+    tx.oncomplete=function(){ok(r&&'result' in r?r.result:undefined)};tx.onerror=function(){ko(tx.error)};tx.onabort=function(){ko(tx.error||new Error('abort'))};
+  })});
+}
+/* si Chrome refuse de mémoriser le pointeur (mode privé, base bloquée), il est gardé en mémoire jusqu'à la fermeture de l'appli : renvoie false dans ce cas */
+function pjPut(id,h){delete PJ.mem[id];return pjTx('readwrite',function(s){s.put(h,id)}).then(function(){return true},function(){PJ.mem[id]=h;return false})}
+function pjGet(id){if(PJ.mem[id])return Promise.resolve(PJ.mem[id]);return pjTx('readonly',function(s){return s.get(id)})}
+function pjDel(id){delete PJ.mem[id];return pjTx('readwrite',function(s){s.delete(id)}).catch(function(){})}
+function pjLoadKeys(){
+  if(!PJ.api){PJ.ready=true;return}
+  pjTx('readonly',function(s){return s.getAllKeys()}).then(function(k){(k||[]).forEach(function(x){PJ.has[x]=true})},function(){}).then(function(){PJ.ready=true;pjRerender()});
+}
+function pjLocal(id){return PJ.api&&!!PJ.has[id]}
+function pjItem(id){return S.tasks.find(function(x){return x.id===id})||S.styles.find(function(x){return x.id===id})}
+function pjList(it){return it&&Array.isArray(it.pj)?it.pj.filter(function(p){return p&&p.id&&p.name}):[]}
+function pjSize(n){n=+n||0;if(n<1024)return n+' o';if(n<1048576)return Math.round(n/1024)+' Ko';return (n/1048576).toFixed(1).replace('.',',')+' Mo'}
+function pjNames(it){return pjList(it).map(function(p){return p.name}).join(' ')}
+function pjAll(){
+  var a=[];S.tasks.concat(S.styles).forEach(function(it){pjList(it).forEach(function(p){a.push({it:it,p:p})})});return a;
+}
+function pjTitle(it){return it.memo?String(it.text||'Mémo').replace(/\s+/g,' ').slice(0,60):(it.meet?(it.title||'Réunion'):(it.text||'Tâche'))}
+function pjRerender(){
+  [renderTasks,renderStyles,renderPilot,renderMemos,renderMtList,pjFormRefresh,renderPjCard].forEach(function(f){try{f()}catch(e){}});
+}
+/* petit compteur « 📎 n » pour les listes : un seul fichier présent sur ce Mac = ouverture directe, sinon déplie l'élément */
+function pjCount(it){
+  var l=pjList(it);if(!l.length)return '';
+  return '<button type="button" class="tg tgb pjn" data-pj="cnt" data-pjid="'+esc(it.id)+'" title="'+esc(l.map(function(p){return p.name}).join(', '))+'">📎 '+l.length+'</button>';
+}
+function pjAddBtn(id){
+  if(!PJ.api)return '<span class="note pj-na">📎 Disponible sur Chrome pour Mac</span>';
+  return '<button type="button" class="mini pjb" data-pj="add" data-pjid="'+esc(id)+'">📎 Joindre un fichier du Mac</button>';
+}
+function pjChip(it,p){
+  var id=esc(it.id),fid=esc(p.id),nm='📎 '+esc(p.name)+' ('+esc(pjSize(p.size))+')',b=function(a,l,c){return '<button type="button" class="mini pjb'+(c?' '+c:'')+'" data-pj="'+a+'" data-pjid="'+id+'" data-pjf="'+fid+'">'+l+'</button>'};
+  if(!PJ.api)return '<div class="pj-c"><span class="pj-n">'+nm+' — enregistré sur un autre appareil</span></div>';
+  var rm=b('rm',PJ.conf===p.id?'Confirmer : retirer':'Retirer','danger');
+  if(!pjLocal(p.id))return '<div class="pj-c"><span class="pj-n">'+nm+' — enregistré sur un autre appareil</span>'+b('re','Rattacher')+rm+'</div>';
+  var ms=PJ.miss[p.id];
+  if(ms==='nf')return '<div class="pj-c"><span class="pj-n">'+nm+'</span><span class="pj-w">Fichier introuvable sur ce Mac. Le rattacher à nouveau ?</span>'+b('re','Rattacher')+rm+'</div>';
+  if(ms==='perm')return '<div class="pj-c"><span class="pj-n">'+nm+'</span><span class="pj-w">Chrome n’a pas reçu l’autorisation de lire ce fichier.</span>'+b('open','Ouvrir')+b('re','Rattacher')+rm+'</div>';
+  return '<div class="pj-c"><span class="pj-n">'+nm+'</span>'+b('open','Ouvrir')+rm+'</div>';
+}
+/* pastilles d'un élément ; withAdd : ajoute le bouton « Joindre » */
+function pjBox(it,withAdd){
+  var l=pjList(it);if(!l.length&&!withAdd)return '';
+  return '<div class="pj" data-pjbox="'+esc(it.id)+'">'+l.map(function(p){return pjChip(it,p)}).join('')+(withAdd?'<div class="pj-add">'+pjAddBtn(it.id)+'</div>':'')+'</div>';
+}
+async function pjSaveMeta(itemId,fn){
+  var it=pjItem(itemId);if(!it)return;
+  var arr=fn(pjList(it).map(function(p){return Object.assign({},p)}));
+  await guard(store.patch(itemId,{pj:arr}));
+  pjRerender();
+}
+async function pjAdd(itemId){
+  if(!PJ.api){toast('Disponible sur Chrome pour Mac.');return}
+  var it0=pjItem(itemId);if(!it0)return;
+  if(pjList(it0).length>=PJ.max){toast('Maximum '+PJ.max+' pièces jointes par élément.');return}
+  var hs;
+  try{hs=await window.showOpenFilePicker({multiple:true})}catch(e){if(!(e&&e.name==='AbortError'))toast('Sélection impossible : '+((e&&e.message)||'erreur')+'.',3600);return}
+  var added=[],dup=0,fail=0,volatile=0,cur=pjList(pjItem(itemId)||{});
+  for(var i=0;i<hs.length&&cur.length+added.length<PJ.max;i++){
+    try{
+      var f=await hs[i].getFile(),meta={id:newId(),name:String(f.name).slice(0,200),size:f.size||0,type:String(f.type||'').slice(0,100),addedAt:Date.now()};
+      if(cur.concat(added).some(function(p){return p.name===meta.name&&p.size===meta.size&&pjLocal(p.id)})){dup++;continue}
+      if(!(await pjPut(meta.id,hs[i])))volatile++;PJ.has[meta.id]=true;added.push(meta);
+    }catch(e){fail++}
+  }
+  if(added.length)await pjSaveMeta(itemId,function(a){return a.concat(added)});
+  toast(added.length?(added.length+' fichier'+(added.length>1?'s':'')+' joint'+(added.length>1?'s':'')+(dup?' ('+dup+' déjà joint'+(dup>1?'s':'')+')':'')):(dup?'Déjà joint.':'Impossible de mémoriser ce fichier sur cet appareil.'),3200);
+  if(volatile)setTimeout(function(){toast('Chrome ne peut pas mémoriser ce lien : il fonctionnera jusqu’à la fermeture de l’appli, puis « Rattacher » sera proposé.',5200)},3300);
+  else if(fail&&added.length)setTimeout(function(){toast(added.length+' joint(s), '+fail+' impossible(s)',3600)},3300);
+}
+async function pjRelink(itemId,fid){
+  if(!PJ.api)return;
+  var h;
+  try{h=(await window.showOpenFilePicker({multiple:false}))[0]}catch(e){if(!(e&&e.name==='AbortError'))toast('Sélection impossible.');return}
+  try{
+    var f=await h.getFile();var kept=await pjPut(fid,h);PJ.has[fid]=true;delete PJ.miss[fid];
+    await pjSaveMeta(itemId,function(a){return a.map(function(p){return p.id===fid?Object.assign(p,{name:String(f.name).slice(0,200),size:f.size||0,type:String(f.type||'').slice(0,100)}):p})});
+    toast('Fichier rattaché : '+f.name+(kept?'':' (jusqu’à la fermeture de l’appli seulement)'),3600);
+  }catch(e){toast('Impossible de rattacher ce fichier.')}
+}
+async function pjRemove(itemId,fid){
+  if(PJ.conf!==fid){PJ.conf=fid;pjRerender();setTimeout(function(){if(PJ.conf===fid){PJ.conf=null;pjRerender()}},5000);return}
+  PJ.conf=null;
+  await pjSaveMeta(itemId,function(a){return a.filter(function(p){return p.id!==fid})});
+  await pjDel(fid);delete PJ.has[fid];delete PJ.miss[fid];pjRerender();
+  toast('Pièce jointe retirée (le fichier reste sur le Mac).');
+}
+function pjFail(fid,e){
+  var n=e&&e.name;
+  if(n==='NotAllowedError'||n==='SecurityError'){PJ.miss[fid]='perm';toast('Autorisation refusée par Chrome. Réessaie ou rattache le fichier.',4200)}
+  else{PJ.miss[fid]='nf';toast('Fichier introuvable sur ce Mac. Le rattacher à nouveau ?',4200)}
+  pjRerender();
+}
+async function pjOpen(itemId,fid){
+  var it=pjItem(itemId),m=pjList(it).find(function(p){return p.id===fid});if(!m)return;
+  if(!PJ.api||!PJ.has[fid]){toast('Ce fichier est enregistré sur un autre appareil.');return}
+  var ext=(String(m.name).split('.').pop()||'').toLowerCase(),mime=PJ_PREV[ext]||'',w=null;
+  function closeW(){try{if(w)w.close()}catch(e){}w=null}
+  try{
+    var h=await pjGet(fid);
+    if(!h){PJ.has[fid]=false;toast('Ce fichier n’est pas rattaché sur cet appareil.');pjRerender();return}
+    var q=h.queryPermission?await h.queryPermission({mode:'read'}):'granted';
+    if(q==='prompt'&&h.requestPermission)q=await h.requestPermission({mode:'read'});
+    if(q!=='granted'){pjFail(fid,{name:'NotAllowedError'});return}
+    /* ouvre l'onglet tout de suite (avant la lecture) pour que le navigateur ne le bloque pas */
+    if(mime){try{w=window.open('about:blank','_blank');if(w)w.opener=null}catch(e){w=null}}
+    var f=await h.getFile();
+    if(PJ.miss[fid]){delete PJ.miss[fid];pjRerender()}
+    if(mime&&w){
+      /* seuls PDF, images (hors SVG) et textes sont affichés : le type est imposé par nous, jamais celui du fichier */
+      var url=URL.createObjectURL(new Blob([f],{type:mime}));
+      w.location.href=url;setTimeout(function(){URL.revokeObjectURL(url)},120000);
+      return;
+    }
+    var du=URL.createObjectURL(new Blob([f],{type:'application/octet-stream'})),a=document.createElement('a');
+    a.href=du;a.download=m.name;a.rel='noopener';a.style.display='none';document.body.appendChild(a);a.click();
+    setTimeout(function(){a.remove();URL.revokeObjectURL(du)},60000);
+    toast(mime?'Le navigateur a bloqué l’onglet : le fichier est téléchargé (dossier Téléchargements).':'Ce type de fichier s’ouvre via Téléchargements : clique sur le fichier téléchargé.',5200);
+  }catch(e){closeW();pjFail(fid,e)}
+}
+/* clic sur le compteur 📎 d'une liste */
+function pjToggleOpen(it,el){
+  var id=it.id;
+  if(el.closest('[data-card]')){S.pMore[id]=!S.pMore[id];renderPilot();return}
+  if(it.meet){MT.open=MT.open===id?null:id;renderMtList();return}
+  if(it.memo){M.open=M.open===id?null:id;renderMemos();return}
+  S.open=S.open===id?null:id;renderTasks();
+}
+document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('[data-pj]');if(!b)return;
+  e.stopPropagation();e.preventDefault();
+  var a=b.dataset.pj,id=b.dataset.pjid,fid=b.dataset.pjf;
+  if(a==='add')pjAdd(id);
+  else if(a==='open')pjOpen(id,fid);
+  else if(a==='re')pjRelink(id,fid);
+  else if(a==='rm')pjRemove(id,fid);
+  else if(a==='cnt'){
+    var it=pjItem(id),l=pjList(it);if(!it)return;
+    if(l.length===1&&pjLocal(l[0].id)&&!PJ.miss[l[0].id])pjOpen(id,l[0].id);else pjToggleOpen(it,b);
+  }
+  else if(a==='clean')pjCleanCheck();
+  else if(a==='cleango')pjCleanGo();
+},true);
+/* formulaires (action de Pilotage, réunion) : zone mise à jour à la main */
+function pjFormFill(boxId,it,msg){
+  var el=$('#'+boxId);if(!el)return;
+  el.innerHTML=it?'<div class="fld" style="margin:0"><span class="lab" style="margin:0 0 4px">Pièces jointes (fichiers du Mac)</span>'+pjBox(it,true)+'</div>':(PJ.api?'<p class="note" style="margin:0">'+esc(msg||'')+'</p>':'<p class="note pj-na" style="margin:0">📎 Disponible sur Chrome pour Mac</p>');
+}
+function pjFormRefresh(){
+  if($('#pf-pj')&&S.pForm){var t=S.pForm.id&&S.tasks.find(function(x){return x.id===S.pForm.id});pjFormFill('pf-pj',t,'Enregistre l’action, puis joins un fichier avec « Plus » > « Joindre un fichier du Mac ».')}
+  if($('#mt-pj')){var m=meetCur();pjFormFill('mt-pj',m,'Enregistre la réunion pour pouvoir y joindre un fichier.')}
+}
+/* réglages : carte « Pièces jointes » */
+function renderPjCard(){
+  var box=$('#pj-list');if(!box)return;
+  var all=pjAll(),h='';
+  if(!PJ.api)h+='<p class="note pj-na" style="margin:0">📎 Disponible sur Chrome pour Mac. Ici, les pièces jointes s’affichent en lecture seule.</p>';
+  if(!all.length)h+='<p class="note" style="margin:0">Aucune pièce jointe pour l’instant.</p>';
+  else{
+    h+='<p class="note" style="margin:0"><strong>'+all.length+'</strong> pièce'+(all.length>1?'s':'')+' jointe'+(all.length>1?'s':'')+'.</p><ul class="pj-l">'+all.slice(0,40).map(function(x){
+      var st=!PJ.api?'autre appareil':(pjLocal(x.p.id)?(PJ.miss[x.p.id]==='nf'?'introuvable':'sur ce Mac'):'autre appareil');
+      return '<li><span class="pj-n">📎 '+esc(x.p.name)+' <small>('+esc(pjSize(x.p.size))+')</small></span><small class="pj-w">'+esc(pjTitle(x.it))+' · '+st+'</small></li>';
+    }).join('')+'</ul>'+(all.length>40?'<p class="note" style="margin:0">… et '+(all.length-40)+' autres.</p>':'');
+  }
+  var c=PJ.clean;
+  if(c){
+    h+='<p class="note" style="margin:0">Vérification : '+c.ok+' fichier'+(c.ok>1?'s':'')+' trouvé'+(c.ok>1?'s':'')+', '+c.broken.length+' lien'+(c.broken.length>1?'s':'')+' cassé'+(c.broken.length>1?'s':'')+(c.unk?', '+c.unk+' non vérifié'+(c.unk>1?'s':'')+' (autorisation à donner à l’ouverture)':'')+(c.remote?', '+c.remote+' sur un autre appareil (ignoré'+(c.remote>1?'s':'')+')':'')+'.</p>';
+    if(c.broken.length)h+='<ul class="pj-l">'+c.broken.map(function(x){return '<li><span class="pj-n">📎 '+esc(x.p.name)+'</span></li>'}).join('')+'</ul><div class="actions"><button type="button" class="mini pjb danger" data-pj="cleango">Retirer ces '+c.broken.length+' lien'+(c.broken.length>1?'s':'')+' cassé'+(c.broken.length>1?'s':'')+'</button></div><p class="glassnote" style="margin:0">Les fichiers du Mac ne sont pas touchés : seul le lien dans l’appli est retiré.</p>';
+  }
+  if(PJ.api&&all.length)h+='<div class="actions"><button type="button" class="mini pjb" data-pj="clean">Nettoyer les liens cassés</button></div>';
+  box.innerHTML=h;
+}
+async function pjCleanCheck(){
+  var res={ok:0,broken:[],unk:0,remote:0},all=pjAll();
+  for(var i=0;i<all.length;i++){
+    var x=all[i];
+    if(!pjLocal(x.p.id)){res.remote++;continue}
+    try{
+      var h=await pjGet(x.p.id);if(!h){res.remote++;continue}
+      var q=h.queryPermission?await h.queryPermission({mode:'read'}):'granted';
+      if(q==='prompt'&&h.requestPermission){try{q=await h.requestPermission({mode:'read'})}catch(e){q='denied'}}
+      if(q!=='granted'){res.unk++;continue}
+      await h.getFile();res.ok++;delete PJ.miss[x.p.id];
+    }catch(e){if(e&&e.name==='NotFoundError'){res.broken.push(x);PJ.miss[x.p.id]='nf'}else res.unk++}
+  }
+  PJ.clean=res;pjRerender();
+  toast(res.broken.length?res.broken.length+' lien(s) cassé(s) trouvé(s). Rien n’est retiré sans ta confirmation.':'Aucun lien cassé.',3600);
+}
+async function pjCleanGo(){
+  var c=PJ.clean;if(!c||!c.broken.length)return;
+  var by={};c.broken.forEach(function(x){(by[x.it.id]=by[x.it.id]||[]).push(x.p.id)});
+  var ids=Object.keys(by);
+  for(var i=0;i<ids.length;i++){var drop=by[ids[i]];await pjSaveMeta(ids[i],function(a){return a.filter(function(p){return drop.indexOf(p.id)<0})});drop.forEach(function(f){pjDel(f);delete PJ.has[f];delete PJ.miss[f]})}
+  var n=c.broken.length;PJ.clean=null;pjRerender();toast(n+' lien'+(n>1?'s':'')+' cassé'+(n>1?'s':'')+' retiré'+(n>1?'s':'')+'.');
+}
+pjLoadKeys();renderPjCard();
 mtFill(null);renderComposer();renderEditor();renderSync();renderTasks();renderStyles();renderProv();renderSb();renderPush();pushRefresh();renderCap();renderCal();renderMemos();setCSec(ls.get('csec','memos'),true);nlRender();renderExtract();setMode(X.mode,true);
 checkReminders();renderBk();
 if(CFGJOIN){setView('reglages',true);renderSb();toast('Adresse et clé reprises. Saisis ton mot de passe, puis « Se connecter ».',6000)}
