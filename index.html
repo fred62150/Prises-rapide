@@ -632,6 +632,24 @@ details.pl-note[open]>summary>span{display:none}
 .pl-col.pl-fold .pl-ce,.pl-col.pl-fold .pl-c{display:none}
 @media (min-width:900px){.pl-board .pl-col:not(.pl-fold){flex:1 1 0;min-width:200px}}
 .pl-col.pl-empty:not(.pl-fold) .pl-ch{cursor:pointer}
+
+/* import Markdown (v111) */
+.pl-top{flex-wrap:wrap}#md-open-p{white-space:nowrap}
+.md-sheet{max-width:720px;max-height:calc(100dvh - 32px);overflow:auto}
+.mdex{margin:0;padding:10px 12px;border:1px dashed var(--line-strong);border-radius:10px;background:var(--surface-2);font:12.5px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.mdhelp{font-size:13px;color:var(--muted)}.mdhelp summary{cursor:pointer;min-height:32px;display:flex;align-items:center}.mdhelp ul{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px}.mdhelp code{font-size:12px;background:var(--surface-2);padding:0 4px;border-radius:4px}
+.mdopts{display:flex;flex-direction:column;gap:2px}.mdck{display:flex;align-items:center;gap:10px;min-height:36px;font-size:14px}.mdck input{width:20px;height:20px;accent-color:var(--accent);flex:none}
+.mdlist{display:flex;flex-direction:column;gap:8px}
+.mdpw{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-left:32px}
+@media (min-width:600px){.mdpw{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.mdpw .fld{font-size:11.5px}.mdpw .fld input,.mdpw .fld select{font-size:15px;min-height:40px;padding:6px 8px}
+.mdtags{display:flex;flex-wrap:wrap;gap:6px;margin-left:32px}.mdtags:empty{display:none}
+.mdtag{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);overflow-wrap:anywhere}.mdtag.dup{border-color:var(--star);color:var(--star);font-weight:600}
+.sheet-bg.mddrag .md-sheet{outline:2px dashed var(--accent)}
+.mdtoast{position:fixed;left:50%;transform:translateX(-50%) translateY(12px);bottom:calc(84px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:12px;white-space:nowrap;background:var(--fg);color:var(--bg);padding:8px 8px 8px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:35;max-width:calc(100% - 32px)}
+.mdtoast.show{opacity:1;pointer-events:auto;transform:translateX(-50%)}
+.mdtoast .mini{background:var(--surface);color:var(--fg)}
+@media (min-width:900px){.mdtoast{bottom:84px}}
 </style>
 </head>
 <body>
@@ -683,6 +701,7 @@ details.pl-note[open]>summary>span{display:none}
         <p class="hint">Écris naturellement : « Appeler Marc demain 14h rappel 10 min avant ». Importance : « ! » au début = important, « !! » = urgent, #faible. Répétition : « tous les lundis », « chaque mois ». Catégorie : #pro ou #perso.</p>
       </form>
       <div class="searchbox"><input type="search" id="gq" placeholder="Rechercher : tâches, mémos, réunions…" aria-label="Rechercher" autocomplete="off" enterkeyhint="search"></div>
+      <div class="bar" id="md-bar"><button type="button" class="mini" id="md-open-t">Importer (Markdown)</button></div>
       <div id="agenda"></div>
       <div class="bar" id="viewbar">
         <div class="seg" id="viewseg" role="group" aria-label="Affichage"><button type="button" data-vw="list" aria-pressed="true">Liste</button><button type="button" data-vw="day" aria-pressed="false">Ma journée</button><button type="button" data-vw="week" aria-pressed="false">Semaine</button><button type="button" data-vw="cal" aria-pressed="false">Calendrier</button><button type="button" data-vw="board" aria-pressed="false">Tableau</button></div>
@@ -919,7 +938,7 @@ details.pl-note[open]>summary>span{display:none}
       <div id="pj-body"></div>
     </section>
     <section class="panel" id="p-pilotage" aria-label="Pilotage">
-      <div class="pl-top"><div class="seg" id="pl-seg" role="group" aria-label="Affichage de Pilotage"><button type="button" data-pv="list" aria-pressed="true">Liste</button><button type="button" data-pv="board" aria-pressed="false">Tableau</button></div><span style="display:flex;gap:6px"><button type="button" class="mini" id="pl-rev">Revue</button><button type="button" class="mini primary" id="pl-new">+ Action</button></span></div>
+      <div class="pl-top"><div class="seg" id="pl-seg" role="group" aria-label="Affichage de Pilotage"><button type="button" data-pv="list" aria-pressed="true">Liste</button><button type="button" data-pv="board" aria-pressed="false">Tableau</button></div><span style="display:flex;gap:6px"><button type="button" class="mini" id="md-open-p">Importer des actions</button><button type="button" class="mini" id="pl-rev">Revue</button><button type="button" class="mini primary" id="pl-new">+ Action</button></span></div>
       <form class="card" id="pl-form" hidden autocomplete="off" style="padding:12px;margin-bottom:12px">
         <strong id="pl-ft" style="display:block;margin-bottom:8px">Nouvelle action</strong>
         <label class="fld">Action<input id="pf-text" maxlength="200" placeholder="Ce qui est demandé"></label>
@@ -1027,6 +1046,12 @@ details.pl-note[open]>summary>span{display:none}
         <p class="note" style="margin:0">Un clic sur « Ouvrir » le retrouve sans le chercher. Chrome peut te demander l’autorisation de le lire.</p>
         <p class="note" style="margin:0">Sur l’iPhone ou un autre Mac, la pièce jointe s’affiche mais ne s’ouvre pas : « Rattacher » la relie à ton fichier.</p>
         <div id="pj-list" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+      <div class="card editor" id="md-card">
+        <h2 class="h2">Importer des tâches (Markdown)</h2>
+        <p class="note" style="margin:0">Crée des tâches à partir d’un texte ou d’un fichier .md / .txt (par exemple un document La Suite Docs). Analyse faite sur l’appareil, aperçu avant création.</p>
+        <div class="actions"><button type="button" class="mini primary" id="md-open-s">Importer (Markdown)</button></div>
+        <div id="md-last"></div>
       </div>
       <div class="card editor" id="bk-card">
         <h2 class="h2">Sauvegardes</h2>
@@ -1604,6 +1629,16 @@ var store={
   add:function(t){
     var o=Object.assign({id:newId()},t);S.tasks.push(o);persistLocal();renderTasks();
     enqueue({op:'up',id:o.id,kind:'task',data:dataOf(o)});return Promise.resolve();
+  },
+  addMany:function(arr){
+    var os=arr.map(function(t){return Object.assign({id:newId()},t)});
+    os.forEach(function(o){S.tasks.push(o)});persistLocal();renderTasks();
+    os.forEach(function(o){enqueue({op:'up',id:o.id,kind:'task',data:dataOf(o)})});return Promise.resolve();
+  },
+  delMany:function(ids){
+    var set={};ids.forEach(function(i){set[i]=1});
+    S.tasks=S.tasks.filter(function(x){return !set[x.id]});persistLocal();renderTasks();renderStyles();
+    ids.forEach(function(i){enqueue({op:'del',id:i})});return Promise.resolve();
   },
   addStyle:function(d){
     var o=Object.assign({id:newId()},d);delete o.kind;S.styles.push(o);persistLocal();renderStyles();
@@ -4815,7 +4850,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v110';
+var APP_VER='v111';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
@@ -6109,6 +6144,376 @@ async function pjCleanGo(){
   for(var i=0;i<ids.length;i++){var drop=by[ids[i]];await pjSaveMeta(ids[i],function(a){return a.filter(function(p){return drop.indexOf(p.id)<0})});drop.forEach(function(f){pjDel(f);delete PJ.has[f];delete PJ.miss[f]})}
   var n=c.broken.length;PJ.clean=null;pjRerender();toast(n+' lien'+(n>1?'s':'')+' cassé'+(n>1?'s':'')+' retiré'+(n>1?'s':'')+'.');
 }
+/* ---------- import de tâches depuis du Markdown (v111) ---------- */
+var MDI={text:'',items:null,dest:'tasks',step:'En cours',o:{done:false,bullets:true,sub:true,head:true,para:false},ign:0,cut:false};
+function mdNorm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim()}
+function mdDeco(s){
+  s=s.replace(/`([^`]*)`/g,'$1');
+  s=s.replace(/(\*\*|__)(?=\S)([\s\S]*?\S)\1/g,'$2');
+  s=s.replace(/~~(?=\S)([\s\S]*?\S)~~/g,'$1');
+  s=s.replace(/(^|[\s(])\*(?=[^\s*])([^*]*?[^\s*])\*(?=$|[\s).,;:!?])/g,'$1$2');
+  s=s.replace(/(^|[\s(])_(?=[^\s_])([^_]*?[^\s_])_(?=$|[\s).,;:!?])/g,'$1$2');
+  s=s.replace(/\\([\\`*_{}\[\]()#+\-.!|~>])/g,'$1');
+  return s;
+}
+function mdLinksOut(s,links){
+  s=s.replace(/!?\[([^\]]*)\]\(\s*<?((?:[^()\s>]|\([^()\s]*\))+)>?(?:\s+"[^"]*")?\s*\)/g,function(m,t,u){links.push(u);return t||''});
+  s=s.replace(/<(https?:\/\/[^>\s]+)>/gi,function(m,u){links.push(u);return ' '});
+  s=s.replace(/\bhttps?:\/\/[^\s<>"')\]]+/gi,function(u){var tr=/[.,;:!?]+$/.exec(u);if(tr)u=u.slice(0,u.length-tr[0].length);links.push(u);return ' '+(tr?tr[0]:'')});
+  return s;
+}
+function mdPlain(s){var l=[];return mdDeco(mdLinksOut(String(s||'').replace(/<br\s*\/?>/gi,' '),l)).replace(/\s+/g,' ').trim()}
+function mdIsoOk(y,m,d){var t=new Date(+y,+m-1,+d);return t.getFullYear()===+y&&t.getMonth()===+m-1&&t.getDate()===+d}
+function mdFields(raw,o){
+  var links=[],s=String(raw).replace(/<br\s*\/?>/gi,' ').replace(/[\u0000-\u001f\u007f]/g,' ');
+  var f={text:'',imp:'',cat:'',date:'',time:'',remind:null,repeat:'',who:'',lien:'',extra:[]};
+  s=mdLinksOut(s,links);
+  s=mdDeco(s);
+  s=s.replace(/(^|\s)!(urgent|urgente|important|importante|faible|low)(?![\p{L}\p{N}])/giu,function(m,sp,w){w=w.toLowerCase();f.imp=/^urg/.test(w)?'urgent':/^imp/.test(w)?'important':'low';return sp});
+  s=s.replace(/🔴/g,function(){f.imp='urgent';return ' '});
+  s=s.replace(/⚠️?/g,function(){if(!f.imp)f.imp='important';return ' '});
+  s=s.replace(/^\s*(!{1,2})\s*(?=\S)/,function(m,b){if(!f.imp)f.imp=b.length>1?'urgent':'important';return ''});
+  s=s.replace(/(^|\s)#(pro|perso)(?=$|[\s.,;:!?)])/gi,function(m,sp,c){f.cat=c.toLowerCase();return sp});
+  var iso=function(y,m,d,h,mi){if(!mdIsoOk(y,m,d))return false;f.date=y+'-'+m+'-'+d;if(h!=null&&+h<24&&+mi<60)f.time=pad(+h)+':'+mi;return true};
+  s=s.replace(/(^|[\s(])(?:@|📅\s*|(?:échéance|echeance|due|pour le|avant le)\s*:?\s*)(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{1,2})[:h](\d{2}))?/i,function(m,sp,y,mo,d,h,mi){return iso(y,mo,d,h,mi)?sp:m});
+  var np={tz:o.tz,now:o.now};
+  if(!f.date){
+    s=s.replace(/\(\s*(?:échéance|echeance|pour le|pour|avant le|le|due)\s*:?\s*([^()]{1,40}?)\s*\)/i,function(m,inner){
+      var im=/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{1,2})[:h](\d{2}))?$/.exec(inner);
+      if(im)return iso(im[1],im[2],im[3],im[4],im[5])?' ':m;
+      var p=nlParse(inner,np);if(p.date){f.date=p.date;if(p.time)f.time=p.time;if(p.remind!=null)f.remind=p.remind;return ' '}return m});
+  }
+  s=s.replace(/(^|\s)(?:échéance|echeance)\s*:?\s*(?=\d)/i,'$1');
+  s=s.replace(/(^|[\s(])@([^\s@,;:!?()]+)/g,function(m,sp,n){if(/^\d/.test(n))return m;if(!f.who)f.who=n;else if(f.who.indexOf(n)<0)f.who+=', '+n;return sp});
+  f.who=f.who.slice(0,60);
+  var p2=nlParse(s,np);
+  if(p2.date||p2.time||p2.remind!=null||p2.repeat){
+    s=p2.text;
+    if(!f.date&&p2.date)f.date=p2.date;
+    if(!f.time&&p2.time&&(p2.date||f.date))f.time=p2.time;
+    if(p2.remind!=null)f.remind=p2.remind;
+    if(p2.repeat)f.repeat=p2.repeat;
+  }
+  s=s.replace(/\(\s*\)|\[\s*\]/g,' ').replace(/\s+/g,' ').trim().replace(/^[,;:.!?\-–—\s]+|[,;:\-–—(\s]+$/g,'').trim();
+  s=s.replace(/​/g,'');
+  var seen={};
+  links.forEach(function(u){u=String(u).trim();if(!u||u.length>500||seen[u])return;seen[u]=1;var c=linkCheck(u,true);if(!c.ok)return;if(!f.lien)f.lien=c.url;else f.extra.push(c.url)});
+  if(!s&&f.lien){try{s=new URL(f.lien).hostname}catch(e){}}
+  f.text=s;
+  return f;
+}
+function mdImportParse(text,o){
+  o=Object.assign({done:false,bullets:true,sub:true,head:true,para:false,max:1000},o||{});
+  var lines=String(text==null?'':text).replace(/\r\n?/g,'\n').split('\n'),items=[],proj='',parent=null,pInd=-1,fence=false,ign=0,cut=false;
+  for(var i=0;i<lines.length;i++){
+    var L=lines[i];
+    if(/^\s*(```|~~~)/.test(L)){fence=!fence;continue}
+    if(fence||!L.trim())continue;
+    if(/^\s*([-*_])(\s*\1){2,}\s*$/.test(L))continue;
+    var hm=/^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/.exec(L);
+    if(hm){proj=o.head?mdPlain(hm[2]).slice(0,60):'';parent=null;continue}
+    var m=/^([ \t]*)(.*)$/.exec(L),ind=m[1].replace(/\t/g,'    ').length,rest=m[2],bul=false,box=null;
+    var bm=/^(?:[-*+•–]|\d{1,3}[.)])\s+/.exec(rest);
+    if(bm){bul=true;rest=rest.slice(bm[0].length)}
+    else if(/^[-*+•–]$/.test(rest))continue;
+    var cm=/^\[([ xX]?)\](?!\()\s*/.exec(rest),um=/^([☐☑✅☒✔✓])️?\s*/.exec(rest);
+    if(cm){box=/x/i.test(cm[1])?'done':'todo';rest=rest.slice(cm[0].length)}
+    else if(um){box=um[1]==='☐'?'todo':'done';rest=rest.slice(um[0].length)}
+    if(!bul&&!box){
+      if(!o.para||/^\s*(>|\|)/.test(L)){ign++;continue}
+    }
+    if(bul&&!box&&!o.bullets){ign++;continue}
+    if(parent&&o.sub&&(bul||box)&&ind>pInd){
+      var ct=mdPlain(rest);
+      if(ct){var pre=new Array(Math.min(3,Math.max(0,Math.floor((ind-pInd-1)/2)))+1).join('  ');parent.notes+=(parent.notes?'\n':'')+pre+'• '+(box==='done'?'✓ ':'')+ct}
+      continue;
+    }
+    var f=mdFields(rest,o);
+    if(!f.text){ign++;continue}
+    if(items.length>=o.max){cut=true;break}
+    f.done=box==='done';f.kind=box?'box':(bul?'bullet':'para');f.proj=proj;f.line=i+1;f.notes='';
+    items.push(f);
+    parent=(bul||box)?f:null;pInd=ind;
+  }
+  var out=[],dsk=0;
+  items.forEach(function(f){
+    if(f.done&&!o.done){dsk++;return}
+    if(f.text.length>200){f.notes=f.text.slice(200).trim()+(f.notes?'\n'+f.notes:'');f.text=f.text.slice(0,200).trim()}
+    f.extra.forEach(function(u){f.notes+=(f.notes?'\n':'')+'Lien : '+u});
+    f.notes=f.notes.slice(0,2000);
+    out.push(f);
+  });
+  return {items:out,ignored:ign,doneSkipped:dsk,cut:cut};
+}
+window.prMdParse=mdImportParse;
+function mdOpenTasksSet(){var s={};S.tasks.forEach(function(t){if(!t.done)s[mdNorm(t.text)]=1});return s}
+function mdMarkDup(items){
+  var ex=mdOpenTasksSet(),seen={};
+  items.forEach(function(t){
+    var k=mdNorm(t.text);t.dup='';
+    if(k&&ex[k])t.dup='list';
+    else if(k&&seen[k])t.dup='doc';
+    if(k)seen[k]=1;
+    t.on=!t.dup;
+  });
+}
+function mdCounts(){
+  var it=MDI.items||[],n=it.filter(function(t){return t.on&&t.text.trim()}).length,d=it.filter(function(t){return t.dup}).length;
+  return {n:n,d:d};
+}
+function mdTagHtml(t){
+  var b=[];
+  if(t.dup==='list')b.push('<span class="mdtag dup">Déjà dans la liste</span>');
+  else if(t.dup==='doc')b.push('<span class="mdtag dup">Doublon dans le document</span>');
+  if(t.done)b.push('<span class="mdtag">Terminée</span>');
+  if(t.proj)b.push('<span class="mdtag">Projet : '+esc(t.proj)+'</span>');
+  if(t.who)b.push('<span class="mdtag">'+(MDI.dest==='pil'?'Demandeur : ':'De : ')+esc(t.who)+'</span>');
+  if(t.lien)b.push('<span class="mdtag">Lien</span>');
+  if(t.notes)b.push('<span class="mdtag">Note</span>');
+  if(t.repeat)b.push('<span class="mdtag">↻ Répétée</span>');
+  return b.join('');
+}
+function mdRowHtml(t,i){
+  return '<div class="prop'+(t.on?'':' off')+'" data-i="'+i+'"><div class="top">'+
+    '<input type="checkbox" data-f="on" aria-label="Importer cette ligne"'+(t.on?' checked':'')+'>'+
+    '<input class="ptxt" type="text" data-f="text" value="'+esc(t.text)+'" maxlength="200" aria-label="Libellé"></div>'+
+    '<div class="mdpw"><label class="fld">Date<input type="date" data-f="date" value="'+esc(t.date)+'"></label>'+
+    '<label class="fld">Heure<input type="time" data-f="time" value="'+esc(t.time)+'"></label>'+
+    '<label class="fld">Catégorie<select data-f="cat"><option value=""'+(t.cat?'':' selected')+'>Aucune</option><option value="pro"'+(t.cat==='pro'?' selected':'')+'>Pro</option><option value="perso"'+(t.cat==='perso'?' selected':'')+'>Perso</option></select></label>'+
+    '<label class="fld">Importance<select data-f="imp"><option value=""'+(t.imp?'':' selected')+'>Normale</option><option value="important"'+(t.imp==='important'?' selected':'')+'>Important</option><option value="urgent"'+(t.imp==='urgent'?' selected':'')+'>Urgent</option><option value="low"'+(t.imp==='low'?' selected':'')+'>Faible</option></select></label></div>'+
+    '<div class="mdtags" data-tags>'+mdTagHtml(t)+'</div></div>';
+}
+function mdPrevRender(){
+  var box=$('#md-prev');if(!box)return;
+  if(!MDI.items){box.innerHTML='';return}
+  if(!MDI.items.length){box.innerHTML='<p class="note" style="margin:0">Aucune tâche trouvée. Commence les lignes par « - [ ] » ou « - » (ou « 1. »), ou coche « Importer aussi les paragraphes ».</p>';return}
+  var c=mdCounts();
+  box.innerHTML='<div class="bar" style="margin:0"><strong id="md-cnt"></strong></div>'+
+    '<p class="note" style="margin:0">Décoche ce que tu ne veux pas, corrige les libellés si besoin. Rien n’est créé tant que tu ne cliques pas sur « Importer ».</p>'+
+    (MDI.cut?'<p class="note err" style="margin:0">Le document est long : seules les 1 000 premières lignes utiles sont proposées.</p>':'')+
+    '<div class="mdlist">'+MDI.items.map(mdRowHtml).join('')+'</div>'+
+    '<div class="bar" style="margin:0"><button type="button" class="mini" id="md-none">Tout décocher</button><button type="button" class="btn primary" id="md-do"></button></div>';
+  mdRefreshBtn();
+}
+function mdRefreshBtn(){
+  var c=mdCounts(),b=$('#md-do'),n=$('#md-cnt');
+  if(n)n.textContent=c.n+' tâche'+(c.n>1?'s':'')+' à importer, '+c.d+' doublon'+(c.d>1?'s':'');
+  if(b){b.disabled=!c.n;b.textContent='Importer '+c.n+' tâche'+(c.n>1?'s':'')}
+}
+function mdAnalyze(){
+  var ta=$('#md-txt');if(!ta)return;
+  MDI.text=ta.value;
+  if(!ta.value.trim()){MDI.items=null;$('#md-prev').innerHTML='<p class="note err" style="margin:0">Le texte est vide : colle le contenu d’un document ou choisis un fichier.</p>';return}
+  if(ta.value.length>1048576){MDI.items=null;$('#md-prev').innerHTML='<p class="note err" style="margin:0">Texte trop volumineux (1 Mo maximum).</p>';return}
+  var r=mdImportParse(ta.value,Object.assign({tz:nlTz()},MDI.o));
+  MDI.items=r.items;MDI.ign=r.ignored;MDI.cut=r.cut;
+  mdMarkDup(MDI.items);
+  MDI.items.forEach(function(t){if(!t.cat&&MDI.dest!=='pil'&&S.catF)t.cat=S.catF});
+  mdPrevRender();
+}
+function mdFileRead(file){
+  if(!file)return;
+  if(file.size>1048576){toast('Fichier trop volumineux (1 Mo maximum).',3500);return}
+  if(!/\.(md|markdown|txt)$/i.test(file.name||'')&&file.type&&!/^text\//.test(file.type)){toast('Choisis un fichier .md ou .txt.',3500);return}
+  var fr=new FileReader();
+  fr.onload=function(){var ta=$('#md-txt');if(!ta)return;ta.value=String(fr.result||'').replace(/^﻿/,'');mdAnalyze()};
+  fr.onerror=function(){toast('Lecture du fichier impossible.',3000)};
+  fr.readAsText(file,'UTF-8');
+}
+function mdHtmlToText(html){
+  var d;try{d=new DOMParser().parseFromString(html,'text/html')}catch(e){return ''}
+  var out=[];
+  (function walk(n,depth){
+    n.childNodes.forEach(function(c){
+      if(c.nodeType===3){return}
+      var tg=(c.tagName||'').toLowerCase();
+      if(tg==='script'||tg==='style')return;
+      if(/^h[1-6]$/.test(tg)){out.push('#'.repeat(+tg[1])+' '+c.textContent.trim());return}
+      if(tg==='li'){
+        var own=[];c.childNodes.forEach(function(k){var kt=(k.tagName||'').toLowerCase();if(kt!=='ul'&&kt!=='ol')own.push(k.textContent)});
+        var cb=c.querySelector&&c.querySelector('input[type=checkbox]');
+        out.push(new Array(depth+1).join('  ')+'- '+(cb?(cb.checked?'[x] ':'[ ] '):'')+own.join('').replace(/\s+/g,' ').trim());
+        walk(c,depth+1);return;
+      }
+      if(tg==='p'||tg==='div'&&!c.querySelector('li,p,h1,h2,h3,div')){var tx=c.textContent.trim();if(tx)out.push(tx);return}
+      walk(c,depth);
+    });
+  })(d.body,0);
+  return out.join('\n');
+}
+function mdModal(dest){
+  mdClose();
+  MDI.dest=dest||'tasks';
+  var bg=document.createElement('div');bg.id='md-bg';bg.className='sheet-bg';
+  var ck=function(id,v,l){return '<label class="mdck"><input type="checkbox" id="'+id+'"'+(v?' checked':'')+'><span>'+l+'</span></label>'};
+  bg.innerHTML='<div class="sheet card md-sheet" role="dialog" aria-modal="true" aria-label="Importer des tâches (Markdown)">'+
+    '<h2 class="h2">Importer des tâches (Markdown)</h2>'+
+    '<p class="note" style="margin:0">Colle le contenu d’un document (par exemple La Suite Docs) ou choisis un fichier. L’analyse se fait sur cet appareil, rien n’est envoyé.</p>'+
+    '<pre class="mdex" aria-label="Exemple de syntaxe"># Projet rectorat\n- [ ] Appeler le rectorat @2026-12-10 !urgent #pro\n- Envoyer le compte rendu demain à 14h</pre>'+
+    '<details class="mdhelp"><summary>Syntaxe reconnue</summary><ul>'+
+      '<li><code>- [ ] texte</code>, <code>* [ ] texte</code>, <code>[ ] texte</code>, <code>☐ texte</code> : tâche à faire. <code>- [x]</code>, <code>☑</code>, <code>✅</code> : déjà faite.</li>'+
+      '<li><code>- texte</code>, <code>* texte</code>, <code>1. texte</code> : simple puce, importée comme tâche.</li>'+
+      '<li><code># Titre</code> : devient le projet des tâches qui suivent.</li>'+
+      '<li>Sous-puces en retrait : ajoutées à la note de la tâche.</li>'+
+      '<li>Dates : <code>@2026-12-10</code>, <code>📅 2026-12-10</code>, <code>(échéance 10/12)</code>, <code>pour le 10/12</code>, <code>le 10 décembre</code>, <code>lundi</code>, <code>demain</code>, heure <code>à 14h</code>.</li>'+
+      '<li><code>!urgent</code> ou 🔴 : urgent. <code>!important</code> ou ⚠ : important. <code>#pro</code> / <code>#perso</code> : catégorie. <code>@nom</code> : demandeur (Pilotage).</li>'+
+      '<li>Liens <code>[texte](https://…)</code> ou <code>https://…</code> : champ lien.</li></ul></details>'+
+    '<label class="fld">Collez ici le contenu de votre document<textarea class="edit" id="md-txt" rows="7" maxlength="1048576" placeholder="- [ ] Appeler le rectorat @2026-12-10 !urgent #pro" spellcheck="false"></textarea></label>'+
+    '<div class="actions" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="mini" id="md-pick">Choisir un fichier .md ou .txt</button><input type="file" id="md-file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden><span class="note" style="margin:0">ou glisse-dépose un fichier ici (1 Mo maximum)</span></div>'+
+    '<div class="mdopts">'+ck('md-o-bul',MDI.o.bullets,'Importer aussi les simples puces')+ck('md-o-done',MDI.o.done,'Importer aussi les tâches déjà cochées')+ck('md-o-sub',MDI.o.sub,'Sous-puces en retrait : dans la note de la tâche')+ck('md-o-head',MDI.o.head,'Les titres deviennent le projet')+ck('md-o-para',MDI.o.para,'Importer aussi les paragraphes')+'</div>'+
+    '<div class="when"><label class="fld">Destination<select id="md-dest"><option value="tasks">Tâches</option><option value="pil">Actions de Pilotage</option></select></label>'+
+    '<label class="fld" id="md-stepw">Étape (Pilotage)<select id="md-step"></select></label></div>'+
+    '<div class="bar" style="margin:0"><button type="button" class="btn primary" id="md-go">Analyser</button><button type="button" class="mini" id="md-cancel">Annuler</button></div>'+
+    '<div id="md-prev" style="display:flex;flex-direction:column;gap:10px" aria-live="polite"></div></div>';
+  document.body.appendChild(bg);
+  $('#md-txt').value=MDI.text||'';
+  $('#md-dest').value=MDI.dest;
+  var steps=plSteps();$('#md-step').innerHTML=steps.map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>'}).join('');$('#md-step').value=steps.indexOf(MDI.step)>=0?MDI.step:'En cours';
+  $('#md-stepw').style.display=MDI.dest==='pil'&&steps.length>1?'':'none';
+  if(MDI.text)mdAnalyze();
+  setTimeout(function(){var t=$('#md-txt');if(t)t.focus()},30);
+}
+function mdClose(){var b=$('#md-bg');if(b)b.remove()}
+function mdCreate(){
+  var picks=(MDI.items||[]).filter(function(t){return t.on&&t.text.trim()});
+  if(!picks.length)return;
+  var dest=MDI.dest,bid='md'+Date.now().toString(36),made=[],objs=[],remT=String(ls.get('rem','0')),remD=String(ls.get('remd','')),newReq=[],L=plLists();
+  picks.forEach(function(t){
+    var date=t.date||'',time=date?(t.time||''):'';
+    if(t.time&&!date)date=ymd(new Date()),time=t.time;
+    if(t.repeat&&!date)date=ymd(new Date());
+    var due=date?date+(time?'T'+time:''):null,remind=null;
+    if(due&&time)remind=t.remind!=null?t.remind:(remT!==''?+remT:null);
+    else if(due)remind=t.remind!=null?(t.remind>=1440?840:0):(remD!==''?+remD:null);
+    var imp=t.imp||'',id=newId();
+    var o={id:id,text:t.text.trim().slice(0,200),done:!!t.done,star:imp==='urgent'||imp==='important',imp:imp,due:due,remind:remind,cat:t.cat||'',repeat:due&&t.repeat?t.repeat:'',notes:t.notes||'',subs:[],created:Date.now(),src:'md',mdb:bid};
+    if(t.done)o.doneAt=Date.now();
+    if(t.proj)o.proj=t.proj;
+    if(t.lien)o.lien=t.lien;
+    if(dest==='pil'){
+      o.pil=true;o.req=t.who||'';o.owner='';o.st='';o.by='';o.resume='';o.step=(MDI.step&&MDI.step!=='En cours')?MDI.step:'';o.proj=t.proj||'';
+      if(t.who&&L.req.indexOf(t.who)<0&&newReq.indexOf(t.who)<0)newReq.push(t.who);
+    }else if(t.who){o.notes=('Demandeur : '+t.who+(o.notes?'\n'+o.notes:'')).slice(0,2000)}
+    objs.push(o);made.push(id);
+  });
+  guard(store.addMany(objs));
+  if(newReq.length)plSaveLists(L.req.concat(newReq),L.own);
+  var byId={};S.tasks.forEach(function(y){byId[y.id]=y});var hs=made.map(function(id){var x=byId[id];return {id:id,h:x?mdHash(x):''}});
+  var rec={bid:bid,at:Date.now(),dest:dest,items:hs};
+  ls.set('mdlast',rec);
+  MDI.text='';MDI.items=null;
+  mdClose();
+  setView(dest==='pil'?'pilotage':'taches',true);
+  mdToast(made.length);renderMdCard();
+}
+function mdHash(o){
+  var d=dataOf(o),k=Object.keys(d).sort(),s=JSON.stringify(d,k),h=5381;
+  for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;
+  return String(h);
+}
+function mdUndo(){
+  var rec=ls.get('mdlast',null);if(!rec||!rec.items)return;
+  var del=0,kept=0,ids=[],byId={};
+  S.tasks.forEach(function(y){byId[y.id]=y});
+  rec.items.forEach(function(r){
+    var x=byId[r.id];
+    if(!x)return;
+    if(x.src==='md'&&x.mdb===rec.bid&&mdHash(x)===r.h){ids.push(r.id);del++}else kept++;
+  });
+  if(ids.length)guard(store.delMany(ids));
+  ls.set('mdlast',null);
+  mdToastHide();renderMdCard();
+  toast(del+' tâche'+(del>1?'s supprimées':' supprimée')+(kept?' · '+kept+' déjà modifiée'+(kept>1?'s conservées':' conservée'):''),4000);
+}
+var mdToastT=null;
+function mdToast(n){
+  var el=$('#md-toast');
+  if(!el){el=document.createElement('div');el.id='md-toast';el.className='mdtoast';el.setAttribute('role','status');document.body.appendChild(el)}
+  el.innerHTML='<span>'+n+' tâche'+(n>1?'s importées':' importée')+'</span><button type="button" class="mini" id="md-undo">Annuler l’import</button>';
+  el.classList.add('show');clearTimeout(mdToastT);mdToastT=setTimeout(mdToastHide,15000);
+}
+function mdToastHide(){var el=$('#md-toast');if(el)el.classList.remove('show')}
+function mdUndoClick(b){
+  if(b.dataset.sure!=='1'){
+    b.dataset.sure='1';var old=b.textContent;b.textContent='Confirmer : supprimer ces tâches';b.classList.add('danger');
+    clearTimeout(mdToastT);
+    setTimeout(function(){if(b.isConnected&&b.dataset.sure==='1'){b.dataset.sure='';b.textContent=old;b.classList.remove('danger')}},5000);
+    return;
+  }
+  mdUndo();
+}
+function renderMdCard(){
+  var c=$('#md-last');if(!c)return;
+  var rec=ls.get('mdlast',null);
+  if(!rec||!rec.items||!rec.items.length){c.innerHTML='';return}
+  var n=rec.items.filter(function(r){return S.tasks.some(function(y){return y.id===r.id})}).length;
+  if(!n){c.innerHTML='';return}
+  c.innerHTML='<p class="note" style="margin:0">Dernier import : '+n+' tâche'+(n>1?'s':'')+' le '+esc(new Date(rec.at).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))+'. Annuler ne supprime que celles que tu n’as pas modifiées depuis.</p><div class="actions"><button type="button" class="mini" id="md-undo2">Annuler cet import</button></div>';
+}
+document.addEventListener('click',function(e){
+  var t=e.target.closest&&e.target.closest('#md-open-t,#md-open-p,#md-open-s,#md-undo,#md-undo2');
+  if(t){
+    if(t.id==='md-open-t'||t.id==='md-open-s')mdModal('tasks');
+    else if(t.id==='md-open-p')mdModal('pil');
+    else mdUndoClick(t);
+    return;
+  }
+  var bg=$('#md-bg');if(!bg||!bg.contains(e.target))return;
+  var id=e.target.id;
+  if(id==='md-pick'){$('#md-file').click();return}
+  if(id==='md-go'){mdAnalyze();return}
+  if(id==='md-cancel'){mdClose();return}
+  if(id==='md-none'&&MDI.items){MDI.items.forEach(function(x){x.on=false});mdPrevRender();return}
+  if(id==='md-do'){mdCreate();return}
+});
+document.addEventListener('change',function(e){
+  var bg=$('#md-bg');if(!bg||!bg.contains(e.target))return;
+  var el=e.target,id=el.id;
+  if(id==='md-file'){mdFileRead(el.files&&el.files[0]);el.value='';return}
+  var om={'md-o-bul':'bullets','md-o-done':'done','md-o-sub':'sub','md-o-head':'head','md-o-para':'para'};
+  if(om[id]){MDI.o[om[id]]=el.checked;if(MDI.items)mdAnalyze();return}
+  if(id==='md-dest'){MDI.dest=el.value;$('#md-stepw').style.display=MDI.dest==='pil'&&plSteps().length>1?'':'none';if(MDI.items)mdAnalyze();return}
+  if(id==='md-step'){MDI.step=el.value;return}
+});
+document.addEventListener('input',function(e){
+  var bg=$('#md-bg');if(!bg||!bg.contains(e.target))return;
+  var el=e.target,p=el.closest('.prop'),f=el.dataset&&el.dataset.f;
+  if(!p||!f||!MDI.items)return;
+  var t=MDI.items[+p.dataset.i];if(!t)return;
+  if(f==='on'){t.on=el.checked;p.classList.toggle('off',!t.on)}
+  else if(f==='text'){
+    t.text=el.value;
+    var k=mdNorm(t.text),was=t.dup;
+    if(was==='list'&&!(k&&mdOpenTasksSet()[k]))t.dup='';
+    else if(!was&&k&&mdOpenTasksSet()[k])t.dup='list';
+    if(was!==t.dup){var tg=p.querySelector('[data-tags]');if(tg)tg.innerHTML=mdTagHtml(t)}
+  }
+  else if(f==='date'||f==='time'||f==='cat'||f==='imp')t[f]=el.value;
+  mdRefreshBtn();
+});
+document.addEventListener('paste',function(e){
+  var ta=e.target;if(!ta||ta.id!=='md-txt')return;
+  var cd=e.clipboardData;if(!cd)return;
+  var tx=cd.getData('text/plain');
+  if(!tx&&cd.getData('text/html'))tx=mdHtmlToText(cd.getData('text/html'));
+  if(!tx)return;
+  e.preventDefault();
+  var a=ta.selectionStart,b=ta.selectionEnd;
+  ta.value=ta.value.slice(0,a)+tx+ta.value.slice(b);
+  ta.selectionStart=ta.selectionEnd=a+tx.length;
+  if(ta.value.length>1048576)ta.value=ta.value.slice(0,1048576);
+  mdAnalyze();
+});
+document.addEventListener('dragover',function(e){var bg=$('#md-bg');if(bg&&bg.contains(e.target)){e.preventDefault();bg.classList.add('mddrag')}});
+document.addEventListener('dragleave',function(e){var bg=$('#md-bg');if(bg&&e.target===bg)bg.classList.remove('mddrag')});
+document.addEventListener('drop',function(e){
+  var bg=$('#md-bg');if(!bg||!bg.contains(e.target))return;
+  e.preventDefault();bg.classList.remove('mddrag');
+  var f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];
+  if(f)mdFileRead(f);
+});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&$('#md-bg'))mdClose()});
+renderMdCard();
 pjLoadKeys();renderPjCard();
 mtFill(null);renderComposer();renderEditor();renderSync();renderTasks();renderStyles();renderProv();renderSb();renderPush();pushRefresh();renderCap();renderCal();renderMemos();setCSec(ls.get('csec','memos'),true);nlRender();renderExtract();setMode(X.mode,true);
 checkReminders();renderBk();
