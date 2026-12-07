@@ -674,6 +674,7 @@ details.pl-note[open]>summary>span{display:none}
   </header>
 
   <div class="alerts" id="alerts" role="alert"></div>
+  <div class="bkbanner" id="st-banner" hidden style="margin:0 12px 10px;flex-direction:column;align-items:stretch"><span id="st-banner-t"></span><span class="actions"><button type="button" class="mini primary" id="st-banner-go">Restaurer</button><button type="button" class="mini" id="st-banner-no">Plus tard</button></span></div>
 
   <main class="panels" id="panels" data-view="taches">
     <section class="panel" id="p-taches" aria-label="Tâches">
@@ -1052,6 +1053,13 @@ details.pl-note[open]>summary>span{display:none}
         <p class="note" style="margin:0">Crée des tâches à partir d’un texte ou d’un fichier .md / .txt (par exemple un document La Suite Docs). Analyse faite sur l’appareil, aperçu avant création.</p>
         <div class="actions"><button type="button" class="mini primary" id="md-open-s">Importer (Markdown)</button></div>
         <div id="md-last"></div>
+      </div>
+      <div class="card editor" id="st-card">
+        <h2 class="h2">Stockage de l’appareil</h2>
+        <p class="note" id="st-state" style="margin:0"></p>
+        <p class="note" id="st-help" style="margin:0" hidden></p>
+        <p class="note" id="st-sync" style="margin:0"></p>
+        <div class="actions"><button type="button" class="mini primary" id="st-force">Forcer la sauvegarde cloud maintenant</button></div>
       </div>
       <div class="card editor" id="bk-card">
         <h2 class="h2">Sauvegardes</h2>
@@ -1535,7 +1543,7 @@ function $(s,r){return (r||document).querySelector(s)}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 var ls={
   get:function(k,d){try{var v=localStorage.getItem('pr.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
-  set:function(k,v){try{localStorage.setItem('pr.'+k,JSON.stringify(v))}catch(e){}}
+  set:function(k,v){try{localStorage.setItem('pr.'+k,JSON.stringify(v))}catch(e){}try{if(typeof cfgTouch==='function')cfgTouch(k)}catch(e){}}
 };
 var IC={
   check:'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
@@ -1696,10 +1704,23 @@ async function sync(){
       if(!r.ok)throw {code:'http',status:r.status};
       queue=queue.filter(function(x){return x!==o});ls.set('queue',queue);
     }
-    r=await sbCall('/rest/v1/items?select=id,kind,data&order=updated_at.asc&limit=5000');
-    if(!r.ok)throw {code:'http',status:r.status};
-    var rows=await r.json(),pend={};
+    /* v112 : lecture par pages (Supabase plafonne une réponse à 1000 lignes : au-delà, les plus récentes — trajets, réglages — manquaient) */
+    var rows=[],off=0,pg=0,page;
+    for(;;){
+      r=await sbCall('/rest/v1/items?select=id,kind,data&order=updated_at.asc,id.asc&limit=1000&offset='+off);
+      if(!r.ok)throw {code:'http',status:r.status};
+      page=await r.json();if(!Array.isArray(page))throw {code:'http',status:0};
+      rows=rows.concat(page);off+=page.length;pg++;
+      if(!page.length||pg>=60)break;
+    }
+    var pend={};
     queue.forEach(function(x){pend[x.id]=1});
+    /* v112 : un nuage totalement vide alors que l'appareil a des données = anomalie : on ne vide rien, on renvoie les données locales */
+    if(!rows.length&&(S.tasks.length+S.styles.filter(nocal).length)>=3){
+      S.tasks.forEach(function(t){enqueue({op:'up',id:t.id,kind:'task',data:dataOf(t)})});
+      S.styles.filter(nocal).forEach(function(t){enqueue({op:'up',id:t.id,kind:'style',data:dataOf(t)})});
+      S.sync='err';syncing=false;renderSync();return;
+    }
     var keepT=S.tasks.filter(function(t){return pend[t.id]}),keepS=S.styles.filter(function(t){return pend[t.id]}),tasks=[],styles=[];
     rows.forEach(function(row){
       if(pend[row.id])return;
@@ -1708,9 +1729,10 @@ async function sync(){
     });
     S.tasks=tasks.concat(keepT);
     S.styles=styles.concat(keepS).sort(function(a,b){return (a.created||0)-(b.created||0)});
-    persistLocal();S.sync='ok';
+    persistLocal();S.sync='ok';ls.set('lastsync',Date.now());
   }catch(e){S.sync=(e&&e.code==='auth')?'auth':'err'}
   syncing=false;renderSync();renderTasks();renderStyles();renderCal();renderMemos();renderMtList();try{if(S.tab==='liens')linksSeed()}catch(e){}
+  try{if(typeof stAfterSync==='function')stAfterSync(S.sync==='ok')}catch(e){}
 }
 
 function renderSync(){
@@ -2159,8 +2181,8 @@ function closeIcs(){var s=$('#ics-bg');if(s){if(s.dataset.url)URL.revokeObjectUR
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeIcs();var sh=document.getElementById('pl-sheet');if(sh&&!sh.hidden){S.pSheet=null;sh.hidden=true}}});
 
 /* ---------- relecture : styles ---------- */
-function nocal(x){return !x.cal}
-function allStyles(){return PRESETS.concat(S.styles.filter(function(s){return !s.tpl&&!s.trip&&!s.route&&!s.cal&&!s.memo&&!s.meet&&!s.plist&&!s.link}))}
+function nocal(x){return !x.cal&&!x.cfg}
+function allStyles(){return PRESETS.concat(S.styles.filter(function(s){return !s.tpl&&!s.trip&&!s.route&&!s.cal&&!s.cfg&&!s.memo&&!s.meet&&!s.plist&&!s.link}))}
 function curStyle(){return allStyles().find(function(s){return s.id===S.styleId})}
 function renderStyles(){
   renderHist();renderTrips();try{renderLinks()}catch(e){}
@@ -3731,7 +3753,7 @@ $('#bk-file').addEventListener('change',function(){
   r.onload=function(){
     var d=bkRead(String(r.result));
     if(!d){toast('Ce fichier n’est pas une sauvegarde Prise rapide.',3600);return}
-    var nt=d.styles.filter(function(x){return x.trip}).length,nm=d.styles.filter(function(x){return x.tpl}).length,ns=d.styles.filter(function(x){return !x.trip&&!x.route&&!x.tpl&&!x.memo&&!x.cal&&!x.meet&&!x.plist&&!x.link}).length,nme=d.styles.filter(function(x){return x.memo}).length,nmt=d.styles.filter(function(x){return x.meet}).length;
+    var nt=d.styles.filter(function(x){return x.trip}).length,nm=d.styles.filter(function(x){return x.tpl}).length,ns=d.styles.filter(function(x){return !x.trip&&!x.route&&!x.tpl&&!x.memo&&!x.cal&&!x.cfg&&!x.meet&&!x.plist&&!x.link}).length,nme=d.styles.filter(function(x){return x.memo}).length,nmt=d.styles.filter(function(x){return x.meet}).length;
     bkPending=d;bkRepArm=false;$('#bk-replace').textContent='Remplacer l’existant';
     $('#bk-imp-t').textContent='Fichier du '+(d.date?bkDate(d.date):'?')+' : '+d.tasks.length+' tâche(s), '+ns+' style(s), '+nm+' modèle(s), '+nt+' trajet(s), '+nme+' mémo(s), '+nmt+' réunion(s).';
     $('#bk-imp').hidden=false;
@@ -4850,7 +4872,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v111';
+var APP_VER='v112';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
@@ -5465,7 +5487,7 @@ function snapRestore(id){
   var sec=snapBuild('secu');
   snapSave(sec).then(snapRotate).then(function(){
     var d=JSON.parse(JSON.stringify(rec.data));
-    bkPending={tasks:d.tasks.filter(function(t){return t&&typeof t.id==='string'}),styles:d.styles.filter(function(t){return t&&typeof t.id==='string'}).concat(S.styles.filter(function(x){return x.cal})),hist:Array.isArray(d.prefs&&d.prefs.hist)?d.prefs.hist:HIST.slice()};
+    bkPending={tasks:d.tasks.filter(function(t){return t&&typeof t.id==='string'}),styles:d.styles.filter(function(t){return t&&typeof t.id==='string'}).concat(S.styles.filter(function(x){return x.cal||x.cfg})),hist:Array.isArray(d.prefs&&d.prefs.hist)?d.prefs.hist:HIST.slice()};
     bkApply('replace');
     var pf=d.prefs||{};Object.keys(pf).forEach(function(k){if(k!=='hist'&&SNAP_PREFS.indexOf(k)>=0)ls.set(k,pf[k])});
     SNAP.rs=null;SNAP.busy=false;toast('Sauvegarde restaurée. Une copie de sécurité de l’état d’avant a été gardée.',5000);
@@ -6528,6 +6550,179 @@ function applyTheme(t){
 }
 $('#theme-seg').addEventListener('click',function(e){var b=e.target.closest('[data-th]');if(!b)return;ls.set('theme',b.dataset.th);applyTheme(b.dataset.th)});
 applyTheme(ls.get('theme','dark'));
+/* ==== v112 : stockage protégé, détection de perte, réglages synchronisés (liste blanche), envoi à la fermeture ==== */
+/* Seules ces clés (jamais de clé d'API, jeton, mot de passe, session, abonnement push ni contenu de pièce jointe) sont copiées dans le document cfg. */
+var CFGW=['theme','workhrs','trainedays','mtfmt','mttpl','rem','remd','reg','lvl','style','tbsrc','plview','tview','calmode','catf','dayview','weekview','planmail','reln','calhide','vzopen','agopen','csec','mode','focusdur','pillx'];
+var CFG_ID='c0f19c0f-0000-4000-8000-00000000c0f9';
+var CFGDIRTY={},cfgT=null;
+var ST={prev:ls.get('alive',null),bootT:S.tasks.length,bootS:S.styles.filter(nocal).length,bootK:0,persisted:null,est:null,synced:false,first:true};
+function stHas(k){try{return localStorage.getItem('pr.'+k)!==null}catch(e){return false}}
+function stKeys(){return CFGW.filter(stHas)}
+ST.bootK=stKeys().length;
+function stLabel(){
+  var u=navigator.userAgent||'',os=/iPhone|iPad|iPod/.test(u)?'iPhone':/Android/.test(u)?'Android':/Mac/.test(u)?'Mac':/Windows/.test(u)?'Windows':'Autre';
+  var br=/Edg\//.test(u)?'Edge':/Firefox\//.test(u)?'Firefox':/Chrome\/|CriOS/.test(u)?'Chrome':/Safari\//.test(u)?'Safari':'Navigateur';
+  var app=((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone)?'app':'onglet';
+  return os+' · '+br+' · '+app;
+}
+function cfgDoc(){return S.styles.find(function(x){return x.cfg})}
+function cfgTouch(k){
+  if(!CFGW||CFGW.indexOf(k)<0)return;
+  CFGDIRTY[k]=1;clearTimeout(cfgT);cfgT=setTimeout(function(){cfgFlush(false)},1500);
+}
+function stWit(){var a=ls.get('alive',null)||{};return {at:Date.now(),n:a.n||1,k:stKeys().length,nt:S.tasks.length,ns:S.styles.filter(nocal).length}}
+/* met à jour le document cfg : les clés modifiées (ou toutes si full) prennent la valeur locale ; le local gagne toujours */
+function cfgFlush(full){
+  if(!sbOn()||!ST.synced)return false;
+  var d=cfgDoc(),vals=Object.assign({},(d&&d.vals&&typeof d.vals==='object')?d.vals:{}),keys=full?CFGW:Object.keys(CFGDIRTY),ch=!d;
+  keys.forEach(function(k){
+    if(CFGW.indexOf(k)<0||!stHas(k))return;
+    var v=ls.get(k,undefined),js;try{js=JSON.stringify(v)}catch(e){return}
+    if(js===undefined||js.length>20000)return;
+    if(JSON.stringify(vals[k])!==js){vals[k]=v;ch=true}
+  });
+  CFGDIRTY={};
+  var dev=Object.assign({},(d&&d.dev&&typeof d.dev==='object')?d.dev:{}),lb=stLabel(),w=stWit(),o=dev[lb];
+  if(!o||o.k!==w.k||o.nt!==w.nt||o.ns!==w.ns||(w.at-(o.at||0))>6*3600000){dev[lb]=w;ch=true}
+  if(!ch)return false;
+  var data={cfg:true,created:0,v:1,at:Date.now(),vals:vals,dev:dev};
+  if(d)store.patch(d.id,data);
+  else{var n=Object.assign({id:CFG_ID},data);S.styles.push(n);persistLocal();enqueue({op:'up',id:n.id,kind:'style',data:dataOf(n)})}
+  return true;
+}
+/* restauration : seules les clés de la liste blanche, absentes en local, sont écrites (rien n'est jamais écrasé) */
+function stApplyVals(vals){
+  var n=0;if(!vals||typeof vals!=='object')return 0;
+  CFGW.forEach(function(k){
+    if(!(k in vals)||stHas(k))return;
+    var js;try{js=JSON.stringify(vals[k])}catch(e){return}
+    if(js===undefined||js.length>20000)return;
+    try{localStorage.setItem('pr.'+k,js);n++}catch(e){}
+  });
+  return n;
+}
+function stReload(){
+  try{if(sessionStorage.getItem('pr.rlk')&&Date.now()-(+sessionStorage.getItem('pr.rlk'))<60000)return;sessionStorage.setItem('pr.rlk',String(Date.now()))}catch(e){}
+  setTimeout(function(){location.reload()},900);
+}
+function stPersist(){
+  var sg=navigator.storage;
+  if(!sg||!sg.persist){ST.persisted=null;stRender();return}
+  var p0=sg.persisted?sg.persisted():Promise.resolve(false);
+  p0.then(function(ok){return ok?true:sg.persist()}).catch(function(){return false}).then(function(ok){
+    ST.persisted=!!ok;ls.set('persist',{ok:!!ok,at:Date.now()});
+    return sg.estimate?sg.estimate():null;
+  }).then(function(e){ST.est=e;stRender()}).catch(function(){stRender()});
+}
+function stMo(n){return n>=1073741824?(Math.round(n/107374182.4)/10).toLocaleString('fr-FR')+' Go':(Math.max(0.1,Math.round(n/104857.6)/10)).toLocaleString('fr-FR')+' Mo'}
+var ST_HELP='Dans Chrome : Réglages → Confidentialité et sécurité → Cookies et autres données de sites → vérifiez que l’option « Effacer les cookies et les données des sites quand vous fermez toutes les fenêtres » est désactivée, et que fred62150.github.io ne figure pas dans la liste « Toujours effacer… ».';
+function stLost(){var l=ls.get('lost',null);return l&&l.at?l:null}
+function stRender(){
+  var el=$('#st-state');if(!el)return;
+  var p=ST.persisted===true?'oui':ST.persisted===false?'non':'non disponible sur ce navigateur';
+  var h='Stockage protégé : '+p+'.';
+  if(ST.est&&ST.est.quota)h+=' Espace utilisé : '+stMo(ST.est.usage||0)+' sur '+stMo(ST.est.quota)+'.';
+  var present=ST.bootT+ST.bootS>0||ST.bootK>0;
+  h+=' Dernier démarrage : '+(!ST.prev?'premier démarrage sur cet appareil':present?'données locales présentes ('+ST.bootT+' tâche'+(ST.bootT>1?'s':'')+', '+ST.bootS+' élément'+(ST.bootS>1?'s':'')+').':'données locales absentes.');
+  var lo=stLost();if(lo)h+=' Des données locales ont disparu le '+bkDate(lo.at)+'.';
+  el.textContent=h;
+  var hp=$('#st-help');hp.hidden=!(ST.persisted===false||lo);hp.textContent=ST_HELP;
+  var ls2=ls.get('lastsync',0),s2=$('#st-sync');
+  s2.textContent=sbOn()?(ls2?'Dernière synchro : '+bkDate(ls2)+'.':'Dernière synchro : pas encore sur cet appareil.'):'Synchronisation non connectée : tes données ne sont que sur cet appareil.';
+  var b=$('#st-banner'),l=stLost();
+  if(b){b.hidden=!(l&&!l.ack);if(l&&!l.ack)$('#st-banner-t').textContent='Des données locales ont disparu (réglages, trajets…). Restaurer ? '+ST_HELP}
+}
+function stMark(why){
+  if(stLost()&&!stLost().ack)return;
+  ls.set('lost',{at:Date.now(),why:why,ack:false});stRender();
+}
+function stAfterSync(ok){
+  if(ok&&!ST.synced){
+    ST.synced=true;
+    var d=cfgDoc(),lb=stLabel(),applied=0;
+    if(d){
+      var w=d.dev&&d.dev[lb];
+      if((!ST.prev||(!ST.prev.k&&!ST.prev.nt&&!ST.prev.ns))&&w&&(w.k>=3||w.nt+w.ns>0))stMark('cloud');
+      applied=stApplyVals(d.vals);
+    }
+    if(!d&&ST.bootK>0)cfgFlush(true);else cfgFlush(false);
+    var a=ls.get('alive',null)||{};
+    ls.set('alive',{id:a.id||newId(),n:a.n||1,at:Date.now(),k:stKeys().length,nt:S.tasks.length,ns:S.styles.filter(nocal).length});
+    if(applied>0){toast('Réglages retrouvés depuis le cloud ('+applied+').',3500);stReload()}
+  }
+  stRender();
+}
+function stBoot(){
+  var p=ST.prev;
+  if(p){
+    if(p.k>=3&&ST.bootK===0)stMark('reglages');
+    else if(p.nt+p.ns>0&&ST.bootT+ST.bootS===0)stMark('donnees');
+  }
+  var a=p||{};
+  ls.set('alive',{id:a.id||newId(),n:(a.n||0)+1,at:Date.now(),k:(ST.bootK||a.k||0),nt:(ST.bootT||a.nt||0),ns:(ST.bootS||a.ns||0)});
+  stPersist();stRender();
+}
+async function stRestore(){
+  var n=0,d=cfgDoc();
+  if(d)n+=stApplyVals(d.vals);
+  var sn=null;
+  try{sn=(await snapAll()).filter(function(x){return x&&x.data&&Array.isArray(x.data.tasks)&&Array.isArray(x.data.styles)}).sort(function(a,b){return b.at-a.at})[0]}catch(e){}
+  if(sn){
+    var pf=sn.data.prefs||{};SNAP_PREFS.forEach(function(k){if(k!=='hist'&&k in pf&&!stHas(k)){try{localStorage.setItem('pr.'+k,JSON.stringify(pf[k]));n++}catch(e){}}});
+    /* avec un cloud qui répond et contient des données, on ne ressort pas d'éléments d'une copie ancienne (ils pourraient avoir été supprimés exprès) */
+    var cloudOk=sbOn()&&S.sync==='ok'&&(S.tasks.length+S.styles.filter(nocal).length)>0;
+    if(!cloudOk){
+      bkPending={tasks:sn.data.tasks.filter(function(t){return t&&typeof t.id==='string'}),styles:sn.data.styles.filter(function(t){return t&&typeof t.id==='string'}),hist:[]};
+      bkApply('merge');
+    }
+  }
+  var l=stLost();if(l){l.ack=true;ls.set('lost',l)}
+  stRender();
+  if(sbOn())sync();
+  if(!d&&!sn&&!sbOn())toast('Rien à restaurer ici. Connecte la synchronisation (carte « Synchronisation ») pour retrouver tes données depuis le cloud.',6000);
+  else toast('Restauration faite'+(n?' ('+n+' réglage'+(n>1?'s':'')+')':'')+'.',3500);
+  if(n>0)stReload();
+}
+async function stForce(){
+  var b=$('#st-force');
+  if(!sbOn()){toast('Connecte d’abord la synchronisation (carte « Synchronisation »).',4000);return}
+  b.disabled=true;var sent=0;
+  try{
+    while(syncing)await new Promise(function(z){setTimeout(z,200)});
+    if(!ST.synced)await sync();
+    cfgFlush(true);
+    var rows=S.tasks.map(function(t){return {id:t.id,kind:'task',data:dataOf(t)}}).concat(S.styles.filter(nocal).map(function(t){return {id:t.id,kind:'style',data:dataOf(t)}}));
+    for(var i=0;i<rows.length;i+=100){
+      var chunk=rows.slice(i,i+100).map(function(r){r.updated_at=new Date().toISOString();return r});
+      var r=await sbCall('/rest/v1/items?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(chunk)});
+      if(!r.ok)throw {code:'http',status:r.status};sent+=chunk.length;
+    }
+    while(syncing)await new Promise(function(z){setTimeout(z,200)});await sync();
+    toast(S.sync==='ok'?'Sauvegarde cloud faite ('+sent+' élément'+(sent>1?'s':'')+').':'Envoi incomplet : réessaie plus tard.',3500);
+  }catch(e){toast('Sauvegarde cloud impossible pour l’instant.',3500)}
+  b.disabled=false;stRender();
+}
+/* à la fermeture / mise en arrière-plan : file d'envoi renvoyée avec keepalive (la copie locale de la file reste, pour un renvoi au prochain démarrage) */
+function stFlushNow(){
+  try{
+    if(!sbOn()||!navigator.onLine)return;
+    if(ST.synced&&Object.keys(CFGDIRTY).length){clearTimeout(cfgT);cfgFlush(false)}
+    if(!queue.length)return;
+    var tok=(CFG.session&&CFG.session.access_token)||CFG.key,used=0,hd={apikey:CFG.key,'Content-Type':'application/json',Authorization:'Bearer '+tok};
+    queue.slice(0,40).forEach(function(o){
+      var url,body,m;
+      if(o.op==='up'){m='POST';url='/rest/v1/items?on_conflict=id';body=JSON.stringify({id:o.id,kind:o.kind,data:o.data,updated_at:new Date().toISOString()});if(used+body.length>56000)return;used+=body.length}
+      else{m='DELETE';url='/rest/v1/items?id=eq.'+encodeURIComponent(o.id)}
+      try{fetch(sbBase()+url,{method:m,keepalive:true,headers:Object.assign({Prefer:'resolution=merge-duplicates,return=minimal'},hd),body:body}).catch(function(){})}catch(e){}
+    });
+  }catch(e){}
+}
+window.addEventListener('pagehide',stFlushNow);
+document.addEventListener('visibilitychange',function(){if(document.hidden)stFlushNow()});
+$('#st-force').addEventListener('click',stForce);
+$('#st-banner-go').addEventListener('click',stRestore);
+$('#st-banner-no').addEventListener('click',function(){var l=stLost();if(l){l.ack=true;ls.set('lost',l)}stRender()});
+stBoot();
 if(sbOn())sync();
 setInterval(function(){if(!document.hidden)sync()},30000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)sync()});
