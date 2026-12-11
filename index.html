@@ -310,6 +310,16 @@ details.setup summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 
 .trc-leg i{display:inline-block;width:8px;height:8px;border-radius:50%;vertical-align:baseline;margin:0 3px 0 0}
 .trc-day{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
 .trc-day .trow2{padding-left:0;padding-right:0}
+.trow2{grid-template-columns:auto minmax(0,1fr) auto auto}
+.trow2.sel{grid-template-columns:auto auto minmax(0,1fr) auto auto}
+.trow2 .trmore{min-width:40px;min-height:44px;padding:0;justify-content:center;font-size:22px;font-weight:700;line-height:1;letter-spacing:1px}
+.trsel{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;margin:-6px 0 -6px -8px;cursor:pointer}
+.trsel input{width:24px;height:24px;margin:0;accent-color:var(--danger);cursor:pointer}
+.trow2{column-gap:4px}.trow2 .mini[data-ta=more]:not(.trmore){padding:6px 8px}.trow2.sel .trsel{min-width:36px;margin-right:-6px}.trow2 .trck{min-width:40px}
+.btn.danger,.chip.danger{color:var(--danger);border-color:var(--danger)}
+.toast.show.act{pointer-events:auto;display:flex;align-items:center;gap:6px}
+.toast .toast-act{min-height:40px;padding:0 12px;border:0;background:none;color:var(--accent);font-weight:700;font-size:14px;text-decoration:underline;cursor:pointer}
+.trselbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0}
 .monthbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .monthbar strong{font-family:var(--font-display)}
 .rt{display:grid;grid-template-columns:minmax(0,1fr) 96px auto;gap:8px;align-items:center}
@@ -860,7 +870,7 @@ details.pl-note[open]>summary>span{display:none}
         <div class="chips" id="tr-motifs" style="margin:0" hidden role="group" aria-label="Motifs fréquents"></div>
         <div class="bar">
           <span class="count" id="tr-total"></span>
-          <span style="display:flex;gap:8px"><button type="button" class="btn" id="tr-cancel" hidden>Annuler</button><button type="submit" class="btn primary" id="tr-save">Enregistrer</button></span>
+          <span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button type="button" class="btn danger" id="tr-del" hidden>Supprimer ce trajet</button><button type="button" class="btn" id="tr-cancel" hidden>Annuler</button><button type="submit" class="btn primary" id="tr-save">Enregistrer</button></span>
         </div>
       </form>
       <div class="card editor" id="tr-favs" hidden></div>
@@ -878,8 +888,9 @@ details.pl-note[open]>summary>span{display:none}
         <div class="when"><label class="fld">Chorus DT<select id="tra-paid"><option value="">Tous</option><option value="no">À saisir</option><option value="yes">Saisis</option></select></label></div>
         <p class="note" id="tra-sum" style="margin:0"></p>
         <p class="note" id="tra-rest" style="margin:0;font-weight:600"></p>
+        <div class="trselbar" id="tra-selbar" hidden><button type="button" class="chip" id="tra-selall">Tout sélectionner</button><button type="button" class="chip" id="tra-selnone">Aucun</button><button type="button" class="chip danger" id="tra-seldel" disabled>Supprimer la sélection (0)</button></div>
         <div id="tra-list"></div>
-        <div class="chips" style="margin:0"><button type="button" class="chip" id="tra-more" hidden>Afficher la suite</button><button type="button" class="chip" id="tra-csv">Télécharger cette sélection (.csv)</button><button type="button" class="chip" id="tra-reset">Effacer les filtres</button></div>
+        <div class="chips" style="margin:0"><button type="button" class="chip" id="tra-more" hidden>Afficher la suite</button><button type="button" class="chip" id="tra-csv">Télécharger cette sélection (.csv)</button><button type="button" class="chip" id="tra-reset">Effacer les filtres</button><button type="button" class="chip" id="tra-selmode" aria-pressed="false">Sélectionner</button></div>
         <div class="chips" style="margin:0"><button type="button" class="chip" id="tra-allpaid">Marquer cette sélection comme saisie dans Chorus DT</button><button type="button" class="chip" id="tra-onlynew" aria-pressed="false">Exporter seulement « à saisir dans Chorus DT »</button></div>
       </div></details>
       <details class="card hist"><summary id="tr-rsum">Distances mémorisées</summary><div class="editor" id="tr-routes"></div></details>
@@ -3176,7 +3187,8 @@ $('#st-learn').addEventListener('click',async function(){
   btn.disabled=false;
 });
 /* ---------- trajets ---------- */
-var TR={month:ymd(new Date()).slice(0,7),edit:null,cat:'pro',auto:false,confirmDel:null};
+var TR={month:ymd(new Date()).slice(0,7),edit:null,cat:'pro',auto:false,confirmDel:null,formDel:false};
+var TRS={on:false,ids:{},confirm:false};
 var MODES={voiture:'Voiture',train:'Train',autre:'Autre'};
 function trips(){return S.styles.filter(function(x){return x.trip})}
 function routes(){return S.styles.filter(function(x){return x.route})}
@@ -3205,13 +3217,15 @@ function trCats(){document.querySelectorAll('#tripform [data-tc]').forEach(funct
 function trReset(){
   TR.edit=null;TR.auto=false;
   $('#tr-date').value=ymd(new Date());$('#tr-from').value='';$('#tr-to').value='';$('#tr-km').value='';$('#tr-motif').value='';
-  $('#tr-ar').value='1';$('#tr-save').textContent='Enregistrer';$('#tr-cancel').hidden=true;$('#tr-price').value='';$('#tr-meal').value='';$('#tr-mealn').value='1';trCats();trMode();
+  $('#tr-ar').value='1';$('#tr-save').textContent='Enregistrer';$('#tr-cancel').hidden=true;TR.formDel=false;trDelBtn();$('#tr-price').value='';$('#tr-meal').value='';$('#tr-mealn').value='1';trCats();trMode();
 }
-function trRowHtml(t){
+function trRowHtml(t,sel){
+    sel=sel===true;
     var d=new Date(+t.date.slice(0,4),+t.date.slice(5,7)-1,+t.date.slice(8,10)).toLocaleDateString('fr-FR',t.date.slice(0,4)===ymd(new Date()).slice(0,4)?{weekday:'short',day:'numeric',month:'short'}:{weekday:'short',day:'numeric',month:'short',year:'numeric'});
     var open=TR.open===t.id;
-    return '<div class="trow2'+(t.paid?' paid':'')+'" data-id="'+esc(t.id)+'"><label class="trck" title="Saisi dans Chorus DT"><input type="checkbox" data-ta="paid" aria-label="Saisi dans Chorus DT : '+esc(t.from)+' '+esc(t.to)+' '+esc(t.date)+'"'+(t.paid?' checked':'')+'></label><div><div class="tt">'+esc(t.from)+(t.ar?' ⇄ ':' → ')+esc(t.to)+'</div><div class="metarow"><span class="meta">'+esc(d)+' · '+esc(MODES[t.mode]||'')+'</span>'+(t.paid?'<span class="tg paid" title="Saisi dans Chorus DT">✓ Chorus DT</span>':'')+(t.cat?'<span class="tg '+esc(t.cat)+'">'+(t.cat==='pro'?'Pro':'Perso')+'</span>':'')+(t.meal?'<span class="tg">🍽 '+(t.meal==='adm'?'Admin.':'Ext.')+(t.mealN>1?' ×'+t.mealN:'')+'</span>':'')+(t.motif?'<span class="meta">'+esc(t.motif)+'</span>':'')+'</div></div>'+
+    return '<div class="trow2'+(t.paid?' paid':'')+(sel?' sel':'')+'" data-id="'+esc(t.id)+'">'+(sel?'<label class="trsel" title="Sélectionner pour supprimer"><input type="checkbox" data-ta="sel" aria-label="Sélectionner pour supprimer : '+esc(t.from)+' '+esc(t.to)+' '+esc(t.date)+'"'+(TRS.ids[t.id]?' checked':'')+'></label>':'')+'<label class="trck" title="Saisi dans Chorus DT"><input type="checkbox" data-ta="paid" aria-label="Saisi dans Chorus DT : '+esc(t.from)+' '+esc(t.to)+' '+esc(t.date)+'"'+(t.paid?' checked':'')+'></label><div><div class="tt">'+esc(t.from)+(t.ar?' ⇄ ':' → ')+esc(t.to)+'</div><div class="metarow"><span class="meta">'+esc(d)+' · '+esc(MODES[t.mode]||'')+'</span>'+(t.paid?'<span class="tg paid" title="Saisi dans Chorus DT">✓ Chorus DT</span>':'')+(t.cat?'<span class="tg '+esc(t.cat)+'">'+(t.cat==='pro'?'Pro':'Perso')+'</span>':'')+(t.meal?'<span class="tg">🍽 '+(t.meal==='adm'?'Admin.':'Ext.')+(t.mealN>1?' ×'+t.mealN:'')+'</span>':'')+(t.motif?'<span class="meta">'+esc(t.motif)+'</span>':'')+'</div></div>'+
       '<button type="button" class="mini" data-ta="more" aria-expanded="'+open+'"><span class="km">'+(t.mode==='train'?(t.price?euro(t.price):'—'):(t.km?kmFmt(tripTotal(t)):'—'))+'</span></button>'+
+      '<button type="button" class="mini trmore" data-ta="more" aria-expanded="'+open+'" aria-label="Actions du trajet" title="Actions du trajet (modifier, supprimer)">⋯</button>'+
       (open?'<div class="actions"><button type="button" class="mini" data-ta="edit">Modifier</button><button type="button" class="mini" data-ta="dup">Refaire aujourd’hui</button><button type="button" class="mini danger" data-ta="del">'+(TR.confirmDel===t.id?'Confirmer la suppression':'Supprimer')+'</button></div>':'')+'</div>';
 }
 function renderTrips(){
@@ -3292,9 +3306,56 @@ $('#tr-favs').addEventListener('click',function(e){
   if(!findRoute(t.from,t.to)&&t.km){$('#tr-km').value=t.km;trKmNote()}
   $('#tr-motif').focus();
 });
+/* v113 : suppression visible (bouton ⋯, formulaire d'édition), annulation 8 s, suppression multiple */
+function trDelBtn(){
+  var b=$('#tr-del');if(!b)return;
+  b.hidden=!TR.edit;b.textContent=TR.formDel?'Confirmer la suppression':'Supprimer ce trajet';
+}
+function trUndoToast(msg,snap){
+  var t=$('#toast'),sp=document.createElement('span'),b=document.createElement('button');
+  sp.textContent=msg;b.type='button';b.className='toast-act';b.id='toast-undo';b.textContent='Annuler';
+  b.addEventListener('click',function(){
+    clearTimeout(toastT);t.classList.remove('show','act');
+    snap.forEach(function(o){if(!S.styles.some(function(x){return x.id===o.id}))guard(store.addStyle(o))});
+    toast(snap.length>1?snap.length+' trajets rétablis':'Trajet rétabli');
+  });
+  t.textContent='';t.appendChild(sp);t.appendChild(b);t.classList.add('show','act');
+  clearTimeout(toastT);toastT=setTimeout(function(){t.classList.remove('show','act')},8000);
+}
+function trDelTrips(list){
+  var snap=list.map(function(t){return JSON.parse(JSON.stringify(t))});if(!snap.length)return;
+  var editDel=TR.edit&&snap.some(function(t){return t.id===TR.edit});
+  TR.open=null;TR.confirmDel=null;TR.formDel=false;TRS.confirm=false;
+  snap.forEach(function(t){delete TRS.ids[t.id];guard(store.del(t.id))});
+  if(editDel)trReset();
+  trUndoToast(snap.length>1?snap.length+' trajets supprimés':'Trajet supprimé',snap);
+  renderTrips();
+}
+function trSelIds(){var v=trOvFilter(trips());return v.filter(function(t){return TRS.ids[t.id]})}
+function trSelUi(){
+  var bar=$('#tra-selbar'),btn=$('#tra-selmode');if(!bar||!btn)return;
+  bar.hidden=!TRS.on;btn.setAttribute('aria-pressed',String(TRS.on));btn.textContent=TRS.on?'Terminer la sélection':'Sélectionner';
+  if(!TRS.on)return;
+  var n=trSelIds().length,d=$('#tra-seldel');d.disabled=!n;
+  d.textContent=TRS.confirm?'Confirmer : supprimer '+n+' trajet'+(n>1?'s':''):'Supprimer la sélection ('+n+')';
+}
+$('#tr-del').addEventListener('click',function(){
+  var t=TR.edit&&trips().find(function(x){return x.id===TR.edit});if(!t){trReset();return}
+  if(!TR.formDel){TR.formDel=true;trDelBtn();clearTimeout(TR._fdT);TR._fdT=setTimeout(function(){TR.formDel=false;trDelBtn()},6000);return}
+  clearTimeout(TR._fdT);trDelTrips([t]);
+});
+$('#tra-selmode').addEventListener('click',function(){TRS.on=!TRS.on;TRS.ids={};TRS.confirm=false;trOvList(trips())});
+$('#tra-selall').addEventListener('click',function(){trOvFilter(trips()).forEach(function(t){TRS.ids[t.id]=true});TRS.confirm=false;trOvList(trips())});
+$('#tra-selnone').addEventListener('click',function(){TRS.ids={};TRS.confirm=false;trOvList(trips())});
+$('#tra-seldel').addEventListener('click',function(){
+  var l=trSelIds();if(!l.length)return;
+  if(!TRS.confirm){TRS.confirm=true;trSelUi();return}
+  trDelTrips(l);
+});
 function trListClick(e){
   var a=e.target.closest('[data-ta]');if(!a)return;var row=a.closest('.trow2'),t=trips().find(function(x){return x.id===row.dataset.id});if(!t)return;
   var k=a.dataset.ta;
+  if(k==='sel'){TRS.ids[t.id]=!!a.checked;TRS.confirm=false;trSelUi();return}
   if(k==='paid'){TR.confirmAll=null;trSetPaid([t],!t.paid);return}
   if(k==='more'){TR.open=TR.open===t.id?null:t.id;TR.confirmDel=null;renderTrips();return}
   if(k==='edit'||k==='dup'){
@@ -3302,10 +3363,10 @@ function trListClick(e){
     $('#tr-date').value=k==='edit'?t.date:ymd(new Date());$('#tr-from').value=t.from;$('#tr-to').value=t.to;
     var r=findRoute(t.from,t.to);$('#tr-km').value=(k==='dup'&&r)?r.km:(t.km||'');
     $('#tr-ar').value=t.ar?'1':'0';$('#tr-mode').value=t.mode||'voiture';TR.cat=t.cat||'pro';$('#tr-motif').value=t.motif||'';trSetExtra(t,true);trMode();
-    $('#tr-save').textContent=k==='edit'?'Mettre à jour':'Enregistrer';$('#tr-cancel').hidden=k!=='edit';trCats();trKmNote();
+    $('#tr-save').textContent=k==='edit'?'Mettre à jour':'Enregistrer';$('#tr-cancel').hidden=k!=='edit';TR.formDel=false;trDelBtn();trCats();trKmNote();
     TR.open=null;renderTrips();$('#tripform').scrollIntoView({behavior:'smooth',block:'start'});return;
   }
-  if(k==='del'){if(TR.confirmDel!==t.id){TR.confirmDel=t.id;renderTrips();return}TR.confirmDel=null;TR.open=null;guard(store.del(t.id))}
+  if(k==='del'){if(TR.confirmDel!==t.id){TR.confirmDel=t.id;renderTrips();return}TR.confirmDel=null;TR.open=null;trDelTrips([t]);return}
 }
 $('#tr-list').addEventListener('click',trListClick);$('#trc-day').addEventListener('click',trListClick);
 $('#tr-routes').addEventListener('change',function(e){
@@ -3439,10 +3500,11 @@ function trOvList(all){
   var l=trOvFilter(all),km=0,pro=0,bil=0;
   l.forEach(function(t){var k=tripTotal(t);km+=k;if(t.cat==='pro')pro+=k;if(t.mode==='train')bil+=+t.price||0});
   $('#tra-sum').textContent=l.length?l.length+' trajet'+(l.length>1?'s':'')+' · '+kmFmt(km)+(pro&&pro!==km?' (Pro : '+kmFmt(pro)+')':'')+(bil?' · Billets : '+euro(bil):''):'Aucun trajet ne correspond.';
-  $('#tra-list').innerHTML=l.slice(0,TRA.lim).map(trRowHtml).join('');
+  $('#tra-list').innerHTML=l.slice(0,TRA.lim).map(function(t){return trRowHtml(t,TRS.on)}).join('');
   $('#tra-more').hidden=l.length<=TRA.lim;if(l.length>TRA.lim)$('#tra-more').textContent='Afficher la suite ('+(l.length-TRA.lim)+' de plus)';
   $('#tr-ov-s').textContent='Tous les trajets ('+all.length+')';
   try{trOvPaidUi(all,l)}catch(e){}
+  try{trSelUi()}catch(e){}
   return l;
 }
 function trOv(all){trOvSel(all);trOvList(all)}
@@ -4872,7 +4934,7 @@ $('#pl-list').addEventListener('submit',function(e){
 })();
 
 /* ---------- démarrage ---------- */
-var APP_VER='v112';
+var APP_VER='v113';
 $('#ver-t').textContent='Cette page : '+APP_VER+'. Si le numéro est plus ancien que celui annoncé, touche « Forcer la mise à jour ».';
 $('#ver-up').addEventListener('click',async function(){
   this.disabled=true;this.textContent='Mise à jour…';
